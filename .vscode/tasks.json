@@ -2,75 +2,32 @@
   "version": "2.0.0",
   "tasks": [
     {
-      "label": "Auto-publish on save",
-      "type": "shell",
-      "command": "node scripts/auto-publish.mjs",
-      "isBackground": true,
-      "problemMatcher": [],
-      "presentation": {
-        "reveal": "silent",
-        "panel": "dedicated"
-      },
-      "runOptions": {
-        "runOn": "folderOpen",
-        "instanceLimit": 1
-      }
-    },
-    {
       "label": "Dev server",
       "type": "npm",
       "script": "dev",
       "isBackground": true,
       "problemMatcher": {
-        "pattern": {
-          "regexp": "^__never__(.*):([0-9]+):(.*)$",
-          "file": 1,
-          "line": 2,
-          "message": 3
-        },
-        "background": {
-          "activeOnStart": true,
-          "beginsPattern": "VITE",
-          "endsPattern": "Local:"
-        }
+        "pattern": { "regexp": "^__never__(.*):(\d+):(.*)$", "file": 1, "line": 2, "message": 3 },
+        "background": { "activeOnStart": true, "beginsPattern": "VITE", "endsPattern": "Local:" }
       },
-      "group": {
-        "kind": "build",
-        "isDefault": false
-      }
+      "group": { "kind": "build", "isDefault": false }
     },
     {
       "label": "Build",
       "type": "npm",
       "script": "build",
       "problemMatcher": [],
-      "group": {
-        "kind": "build",
-        "isDefault": true
-      }
+      "group": { "kind": "build", "isDefault": true }
     },
     {
       "label": "Publish (commit all + push)",
       "type": "shell",
       "command": "git add -A && git commit -m \"${input:message}\" && git push",
-      "options": {
-        "shell": {
-          "executable": "cmd.exe",
-          "args": [
-            "/d",
-            "/c"
-          ]
-        }
-      },
+      "options": { "shell": { "executable": "cmd.exe", "args": ["/d", "/c"] } },
       "problemMatcher": []
     }
   ],
   "inputs": [
-    {
-      "id": "message",
-      "type": "promptString",
-      "description": "Commit message",
-      "default": "Update StudyMate"
-    }
+    { "id": "message", "type": "promptString", "description": "Commit message", "default": "Update StudyMate" }
   ]
 }
