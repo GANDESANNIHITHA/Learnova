@@ -5,6 +5,7 @@
   "type": "module",
   "scripts": {
     "dev": "vite",
+    "auto": "node scripts/auto-publish.mjs",
     "build": "vite build",
     "preview": "vite preview", "build:single": "vite build -c vite.standalone.config.js"
   },

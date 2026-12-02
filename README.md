@@ -33,3 +33,10 @@ React interface for the studymate n8n chat workflow.
 - In VS Code, committing from Source Control also pushes (`git.postCommitCommand`), so commit = deploy.
   Or run the task **Publish (commit all + push)** (Terminal → Run Task).
 - **Dev server** task / **StudyMate (dev server)** debug config run the app locally at http://localhost:5173.
+
+### Auto-publish on save
+
+- The VS Code task **Auto-publish on save** starts when this folder is opened (VS Code asks once to allow automatic tasks). Or run `npm run auto`.
+- About 6 seconds after your last save it builds, commits everything and pushes to `main`; the live site updates about a minute later.
+- It does not publish if the build fails, if a file looks like it holds a secret, or on any branch other than `main`.
+- To pause it: Terminal → Terminate Task → **Auto-publish on save**.
