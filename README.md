@@ -57,3 +57,12 @@ Made in the browser (`src/plan/`), tested with `npm test`:
 ## Voice recorder
 
 The microphone button beside the question box records voice notes (up to 10 minutes each), kept only in the browser (`src/voiceNotes.js`). Speech to text is optional and uses the browser's own service, so it isn't available everywhere. Audio is never sent to the tutor, only text the student chooses to send.
+
+## Tutor without n8n
+
+`server/tutor.mjs` answers the same messages as the n8n workflow, using Gemini.
+
+- **In VS Code:** put `GEMINI_API_KEY=...` in `.env` (never in `.env.example`, which is public) and run `npm run dev`. The chatbot then uses the local tutor. Without a key it uses `VITE_CHAT_URL`.
+- **Hosted:** `npm run tutor` runs it alone (`/chat` and `/health`). Set `VITE_CHAT_URL` to its `/chat` address when building the site.
+- The model is `gemini-3.8-flash` unless `GEMINI_MODEL` is set. Google may use free-tier messages to improve its products.
+- Limits: 15 messages a minute per visitor, 400 a day in total, and only the listed websites. Chats are kept in memory for an hour.

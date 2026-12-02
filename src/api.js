@@ -11,8 +11,14 @@ async function post(body) {
       body: JSON.stringify(body),
       signal: controller.signal,
     })
-    if (!res.ok) throw new Error(`The tutor service returned an error (${res.status}).`)
-    return await res.json()
+    if (!res.ok) {
+      // Our own tutor explains the problem; other services only give a number.
+      const data = await res.json().catch(() => null)
+      if (data?.tutor && data.error) throw new Error(data.error)
+      if (res.status >= 500) throw new Error(`The AI tutor is not available right now (error ${res.status}). The study planner and voice recorder still work.`)
+      throw new Error(`The tutor service returned an error (${res.status}).`)
+    }
+    try { return await res.json() } catch { throw new Error('The tutor sent an answer that could not be read. Please try again.') }
   } catch (e) {
     if (e.name === 'AbortError') throw new Error('The tutor took too long to answer. Please try again.')
     if (e instanceof TypeError) throw new Error('Could not reach the tutor. Check your connection.')

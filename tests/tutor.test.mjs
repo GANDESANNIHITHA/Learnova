@@ -1,0 +1,95 @@
+import { test, before, after, beforeEach } from 'node:test'
+import assert from 'node:assert/strict'
+import { createServer } from 'node:http'
+import { createTutor } from '../server/tutor.mjs'
+
+// A stand-in for Gemini, using the response shape in Google's API reference.
+let gemini, geminiUrl, seen = [], next
+const ok = (text, status = 'completed') => ({ code: 200, body: { id: 'x', status, steps: [{ type: 'thought', signature: 's' }, { type: 'model_output', content: [{ type: 'text', text }] }] } })
+const listen = (s) => new Promise((r) => s.listen(0, '127.0.0.1', () => r(`http://127.0.0.1:${s.address().port}`)))
+before(async () => {
+  gemini = createServer((req, res) => {
+    let b = ''
+    req.on('data', (c) => { b += c })
+    req.on('end', () => {
+      seen.push({ url: req.url, key: req.headers['x-goog-api-key'], body: JSON.parse(b) })
+      if (next.hang) return
+      res.writeHead(next.code, { 'Content-Type': 'application/json' }); res.end(JSON.stringify(next.body))
+    })
+  })
+  geminiUrl = await listen(gemini)
+})
+after(() => { gemini.closeAllConnections(); gemini.close() })
+beforeEach(() => { seen = []; next = ok('Hello') })
+
+const logs = []
+async function withTutor(options, work) {
+  const s = createServer(createTutor({ apiKey: 'SECRET-KEY', baseUrl: geminiUrl, allowOrigin: (o) => o === 'https://good.test', log: { error: (...a) => logs.push(a.join(' ')) }, ...options }))
+  const url = await listen(s)
+  const post = async (body, headers = {}) => {
+    const r = await fetch(url, { method: 'POST', headers: { 'Content-Type': 'application/json', ...headers }, body: typeof body === 'string' ? body : JSON.stringify(body) })
+    return { status: r.status, cors: r.headers.get('access-control-allow-origin'), data: await r.json() }
+  }
+  try { await work(post, url) } finally { s.closeAllConnections(); s.close() }
+}
+const msg = (chatInput, sessionId = 's1') => ({ action: 'sendMessage', sessionId, chatInput })
+
+test('answers in the shape the app expects, and keeps the key server-side', () => withTutor({}, async (post) => {
+  const r = await post(msg('[Student level: High school (9-12)] What is inertia?'), { Origin: 'https://good.test' })
+  assert.deepEqual([r.status, r.data, r.cors], [200, { output: 'Hello' }, 'https://good.test'])
+  assert.equal(seen[0].url, '/v1beta/interactions')
+  assert.equal(seen[0].key, 'SECRET-KEY')
+  assert.equal(seen[0].body.store, false)
+  assert.equal(seen[0].body.model, 'gemini-3.8-flash')
+}))
+test('remembers the conversation, separately for each chat', () => withTutor({}, async (post) => {
+  await post(msg('one')); await post(msg('two')); await post(msg('three', 's2'))
+  assert.deepEqual(seen.map((s) => s.body.input.map((i) => i.type)), [['user_input'], ['user_input', 'thought', 'model_output', 'user_input'], ['user_input']])
+}))
+test('only timetable requests get timetable instructions', () => withTutor({}, async (post) => {
+  await post(msg('timetable: High school, subject: Physics')); await post(msg('What is a timetable?', 's2'))
+  assert.match(seen[0].body.system_instruction, /Markdown table/)
+  assert.doesNotMatch(seen[1].body.system_instruction, /Markdown table/)
+}))
+test('a failed question is not remembered, so Try again works', () => withTutor({}, async (post) => {
+  next = { code: 500, body: {} }
+  assert.equal((await post(msg('one'))).status, 502)
+  next = ok('fine')
+  assert.equal((await post(msg('one'))).data.output, 'fine')
+  assert.equal(seen[1].body.input.length, 1)
+}))
+test('explains key, quota, model and empty-answer problems without leaking the key', () => withTutor({}, async (post) => {
+  const cases = [[400, 'API key not valid: SECRET-KEY', /key was not accepted/], [403, 'no', /key was not accepted/], [429, 'quota', /quota/], [404, 'model', /not available/], [400, 'other', /problem answering/]]
+  for (const [code, message, expect] of cases) {
+    next = { code, body: code === 429 ? { error: { message } } : [{ error: { message } }] }
+    const r = await post(msg('q'))
+    assert.match(r.data.error, expect)
+    assert.doesNotMatch(JSON.stringify(r.data), /SECRET-KEY/)
+  }
+  assert.ok(!logs.some((l) => l.includes('SECRET-KEY')))
+  next = { code: 200, body: { status: 'completed', steps: [] } }
+  assert.match((await post(msg('q'))).data.error, /another way/)
+  next = ok('part', 'incomplete')
+  assert.match((await post(msg('q'))).data.output, /cut short/)
+}))
+test('a missing key and a slow Gemini are reported', async () => {
+  await withTutor({ apiKey: '' }, async (post) => assert.match((await post(msg('q'))).data.error, /no Gemini key/))
+  await withTutor({ timeoutMs: 150 }, async (post) => { next = { hang: true }; assert.equal((await post(msg('q'))).status, 504) })
+  await withTutor({ baseUrl: 'http://127.0.0.1:1' }, async (post) => assert.equal((await post(msg('q'))).status, 502))
+})
+test('refuses other websites, bad messages and other methods', () => withTutor({}, async (post, url) => {
+  assert.equal((await post(msg('q'), { Origin: 'https://bad.test' })).status, 403)
+  assert.equal((await post('not json')).status, 400)
+  assert.equal((await post(msg('   '))).status, 400)
+  assert.equal((await post(msg('q', '../x'))).status, 400)
+  assert.equal((await post(msg('x'.repeat(6001)))).status, 413)
+  assert.equal((await post(msg('q'), { 'Content-Type': 'text/plain' })).status, 415)
+  assert.equal((await fetch(url)).status, 405)
+  const pre = await fetch(url, { method: 'OPTIONS', headers: { Origin: 'https://good.test' } })
+  assert.deepEqual([pre.status, pre.headers.get('access-control-allow-headers')], [204, 'content-type'])
+  assert.equal(seen.length, 0)
+}))
+test('limits each visitor and the whole day', async () => {
+  await withTutor({ perMinute: 2 }, async (post) => { await post(msg('1')); await post(msg('2')); assert.equal((await post(msg('3'))).status, 429) })
+  await withTutor({ perDay: 1 }, async (post) => { await post(msg('1')); assert.match((await post(msg('2'))).data.error, /limit for today/) })
+})
