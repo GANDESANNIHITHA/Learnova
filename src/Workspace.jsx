@@ -4,20 +4,24 @@ import { sendMessage } from './api.js'
 import { read, write, readJson, newSessionId } from './storage.js'
 import Header from './Header.jsx'
 import Message from './Message.jsx'
-import TimetableForm from './TimetableForm.jsx'
+import Planner, { DEFAULT_PREFS } from './Planner.jsx'
 import StudyCalendar from './StudyCalendar.jsx'
 import HistoryDialog from './HistoryDialog.jsx'
 
 // One workspace per user (guest = null). Only logged-in users' data is saved.
 export default function Workspace({ user, onLogin, onLogout }) {
   const dataKey = user && `studymate.data.${user}`
-  const [data, setData] = useState(() => (dataKey && readJson(dataKey, null)) || { chats: {}, hours: {} })
+  const [data, setData] = useState(() => {
+    const saved = (dataKey && readJson(dataKey, null)) || {}
+    return { chats: {}, hours: {}, plans: {}, scores: [], ...saved, prefs: { ...DEFAULT_PREFS, ...saved.prefs } }
+  })
   const [currentId, setCurrentId] = useState(newSessionId)
   const [levelId, setLevelId] = useState(() => read('studymate.level') || 'high')
   const [draft, setDraft] = useState('')
   const [pending, setPending] = useState({})
   const [errors, setErrors] = useState({})
   const [showHistory, setShowHistory] = useState(false)
+  const [tab, setTab] = useState('chat')
   const [saveFailed, setSaveFailed] = useState(false)
   const deleted = useRef(new Set())
   const bottom = useRef(null)
@@ -27,7 +31,7 @@ export default function Workspace({ user, onLogin, onLogout }) {
   const error = errors[currentId]
 
   useEffect(() => { if (dataKey) setSaveFailed(!write(dataKey, JSON.stringify(data))) }, [data, dataKey])
-  useEffect(() => { bottom.current?.scrollIntoView({ block: 'end' }) }, [messages.length, busy, currentId])
+  useEffect(() => { bottom.current?.scrollIntoView({ block: 'end' }) }, [messages.length, busy, currentId, tab])
 
   function addMessage(id, message) {
     if (deleted.current.has(id)) return
@@ -55,7 +59,9 @@ export default function Workspace({ user, onLogin, onLogout }) {
     }
   }
 
-  function newChat() { setCurrentId(newSessionId()); setDraft('') }
+  function newChat() { setCurrentId(newSessionId()); setDraft(''); setTab('chat') }
+  function ask(text) { setTab('chat'); send(text) }
+  const update = (change) => setData((d) => ({ ...d, ...change(d) }))
 
   function deleteChat(id) {
     deleted.current.add(id)
@@ -86,21 +92,32 @@ export default function Workspace({ user, onLogin, onLogout }) {
           </label>
           <div className="chips">
             {level.subjects.map((s) => (
-              <button key={s} disabled={busy} onClick={() => send(`Show me the ${s} syllabus`)}>{s}</button>
+              <button key={s} disabled={busy} onClick={() => ask(`Show me the ${s} syllabus`)}>{s}</button>
             ))}
           </div>
         </div>
-        {user ? <StudyCalendar hours={data.hours} onSave={saveHours} /> : (
+        {user ? <StudyCalendar hours={data.hours} plans={data.plans} onSave={saveHours} /> : (
           <section className="panel">
             <h2>Study calendar</h2>
             <p className="hint small">Log in to track study hours and keep your chat history.</p>
             <button onClick={onLogin}>Log in</button>
           </section>
         )}
-        <TimetableForm level={level} hours={data.hours} disabled={busy} onSubmit={send} />
+        <section className="panel">
+          <h2>Study planner</h2>
+          <p className="hint small">Plans that fit your scores, holidays, weather and trips, with reminders.</p>
+          <button className="primary" onClick={() => setTab('plan')}>Open planner</button>
+        </section>
+        <datalist id="subjects">{level.subjects.map((s) => <option key={s} value={s} />)}</datalist>
       </aside>
       <main>
+        <div className="tabs">
+          <button className={tab === 'chat' ? 'on' : ''} aria-pressed={tab === 'chat'} onClick={() => setTab('chat')}>Chat</button>
+          <button className={tab === 'plan' ? 'on' : ''} aria-pressed={tab === 'plan'} onClick={() => setTab('plan')}>Study planner</button>
+        </div>
         {saveFailed && <p className="form-error" role="alert">Your browser couldn't save data. It will be lost when you close this page.</p>}
+        {tab === 'plan' && <Planner level={level} data={data} update={update} user={user} onLogin={onLogin} onAsk={ask} />}
+        {tab === 'chat' && <>
         <div className="messages" aria-live="polite">
           {messages.length === 0 && (
             <div className="welcome">
@@ -125,10 +142,11 @@ export default function Workspace({ user, onLogin, onLogout }) {
           <button className="primary" disabled={busy || !draft.trim()}>Send</button>
         </form>
         <p className="note">AI answers can be wrong. Confirm syllabus details with your school.</p>
+        </>}
       </main>
       {showHistory && (
         <HistoryDialog chats={Object.values(data.chats)} currentId={currentId} onClose={() => setShowHistory(false)}
-          onOpen={(id) => { setCurrentId(id); setShowHistory(false) }} onDelete={deleteChat} />
+          onOpen={(id) => { setCurrentId(id); setTab('chat'); setShowHistory(false) }} onDelete={deleteChat} />
       )}
     </div>
   )

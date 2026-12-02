@@ -1,7 +1,8 @@
 import { useState } from 'react'
 import { dateKey } from './storage.js'
+import { duration } from './plan/dates.js'
 
-export default function StudyCalendar({ hours, onSave }) {
+export default function StudyCalendar({ hours, plans = {}, onSave }) {
   const [month, setMonth] = useState(() => new Date(new Date().getFullYear(), new Date().getMonth(), 1))
   const [selected, setSelected] = useState(() => dateKey())
   const y = month.getFullYear(), m = month.getMonth()
@@ -9,6 +10,10 @@ export default function StudyCalendar({ hours, onSave }) {
   const days = new Date(y, m + 1, 0).getDate()
   const prefix = dateKey(month).slice(0, 8)
   const total = Object.entries(hours).filter(([k]) => k.startsWith(prefix)).reduce((sum, [, v]) => sum + v.hours, 0)
+
+  const sessions = Object.values(plans).flatMap((p) => p.sessions.map((s) => ({ ...s, subject: p.subject })))
+  const busyDays = new Set(sessions.map((s) => s.date))
+  const todays = sessions.filter((s) => s.date === selected).sort((a, b) => a.time.localeCompare(b.time))
 
   function move(step) {
     const next = new Date(y, m + step, 1)
@@ -32,13 +37,14 @@ export default function StudyCalendar({ hours, onSave }) {
           const cls = ['day', entry && 'logged', key === selected && 'selected', key === dateKey() && 'today'].filter(Boolean).join(' ')
           return (
             <button key={key} className={cls} aria-pressed={key === selected}
-              aria-label={`${key}${entry ? `, ${entry.hours} hours` : ''}`} onClick={() => setSelected(key)}>
-              {i + 1}<small>{entry ? `${entry.hours}h` : ''}</small>
+              aria-label={`${key}${entry ? `, ${entry.hours} hours` : ''}${busyDays.has(key) ? ', study planned' : ''}`} onClick={() => setSelected(key)}>
+              {i + 1}<small>{entry ? `${entry.hours}h` : ''}{busyDays.has(key) ? ' •' : ''}</small>
             </button>
           )
         })}
       </div>
       <p className="total">Total this month: <strong>{total} hours</strong></p>
+      {todays.map((s) => <p key={s.id} className="total">• {s.time} {s.subject}: {s.topic} ({duration(s.minutes)})</p>)}
       <DayForm key={selected} date={selected} entry={hours[selected]} onSave={onSave} />
     </section>
   )

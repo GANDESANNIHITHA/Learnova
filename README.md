@@ -40,3 +40,15 @@ React interface for the studymate n8n chat workflow.
 - About 6 seconds after your last save it builds, commits everything and pushes to `main`; the live site updates about a minute later.
 - It does not publish if the build fails, if a file looks like it holds a secret, or on any branch other than `main`.
 - To pause it: Terminal → Terminate Task → **Auto-publish on save**.
+
+## Study planner
+
+Made in the browser (`src/plan/`), tested with `npm test`:
+
+- **Reminders:** downloads an .ics file with alerts, plus "Add to Google" links. There is no live calendar sync.
+- **Revising:** mark sessions Done / Half / Missed, then Revise plan. Unmarked past sessions count as missed.
+- **Email and SMS:** open the student's own app with the plan filled in. Automatic sending would need a server.
+- **Scores:** typed in or imported from CSV. Weak topics get more time.
+- **Holidays, weather, trips:** Nager.Date (country), a built-in India 2027 list, Open-Meteo (city, about 16 days), and trips from an .ics file read locally.
+- **Start date:** from today up to 12 months before the exam, with a recommended date.
+- India's festival dates need adding to `src/plan/holidays.js` each year (source: the DoPT holiday order).
