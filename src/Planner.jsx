@@ -35,7 +35,7 @@ function StudyTime({ prefs, setPrefs }) {
   )
 }
 
-export default function Planner({ level, data, update, user, onLogin, onAsk, focus }) {
+export default function Planner({ level, data, update, user, onLogin, onAsk, focus, chatBusy }) {
   const { prefs, scores, hours } = data
   const plans = Object.values(data.plans).sort((a, b) => a.exam.localeCompare(b.exam))
   const [openId, setOpenId] = useState(() => (data.plans[focus] ? focus : plans[0]?.id ?? null))
@@ -140,7 +140,7 @@ export default function Planner({ level, data, update, user, onLogin, onAsk, foc
 
       {open && (
         <PlanView key={open.id} plan={open} auto={prefs.autoReschedule} onAuto={(autoReschedule) => setPrefs({ autoReschedule })} onUndo={() => update((d) => ({ plans: { ...d.plans, [open.id]: undo(d.plans[open.id], today) } }))} today={today} busy={busy} reminder={prefs.reminder} onReminder={(reminder) => setPrefs({ reminder })}
-          onMark={(id, status) => mark(open.id, id, status)} onRevise={() => revise(open)} onDelete={() => remove(open)} onAsk={onAsk} scores={scores} />
+          onMark={(id, status) => mark(open.id, id, status)} onRevise={() => revise(open)} onDelete={() => remove(open)} onAsk={onAsk} chatBusy={chatBusy} scores={scores} />
       )}
 
       {!open && (

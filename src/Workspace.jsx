@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState } from 'react'
 import { LEVELS } from './curriculum.js'
 import { sendMessage } from './api.js'
+import { draftAfter, outgoing, withMessage } from './chat.js'
 import { read, write, readJson, newSessionId } from './storage.js'
 import Header from './Header.jsx'
 import Message from './Message.jsx'
@@ -68,10 +69,7 @@ export default function Workspace({ user, onLogin, onLogout }) {
 
   function addMessage(id, message) {
     if (deleted.current.has(id)) return
-    setData((d) => {
-      const chat = d.chats[id] ?? { id, title: message.text.slice(0, 60), messages: [] }
-      return { ...d, chats: { ...d.chats, [id]: { ...chat, updated: Date.now(), messages: [...chat.messages, message] } } }
-    })
+    setData((d) => ({ ...d, chats: withMessage(d.chats, id, message) }))
   }
 
   async function send(text, { isRetry = false } = {}) {
@@ -80,11 +78,10 @@ export default function Workspace({ user, onLogin, onLogout }) {
     if (!clean || pending[id]) return
     setErrors((e) => ({ ...e, [id]: null }))
     setPending((p) => ({ ...p, [id]: true }))
-    setDraft('')
+    setDraft((d) => draftAfter(d, clean))
     if (!isRetry) addMessage(id, { role: 'user', text: clean })
     try {
-      const outgoing = clean.startsWith('timetable:') ? clean : `[Student level: ${level.label}] ${clean}`
-      addMessage(id, { role: 'tutor', text: await sendMessage(id, outgoing) })
+      addMessage(id, { role: 'tutor', text: await sendMessage(id, outgoing(clean, level.label)) })
     } catch (e) {
       setErrors((all) => ({ ...all, [id]: { message: e.message, text: clean } }))
     } finally {
@@ -161,7 +158,7 @@ export default function Workspace({ user, onLogin, onLogout }) {
             </span>
           </div>
         ))}
-        {tab === 'plan' && <Planner key={focus?.at ?? 'plans'} focus={focus?.id} level={level} data={data} update={update} user={user} onLogin={onLogin} onAsk={ask} />}
+        {tab === 'plan' && <Planner key={focus?.at ?? 'plans'} focus={focus?.id} level={level} data={data} update={update} user={user} onLogin={onLogin} onAsk={ask} chatBusy={busy} />}
         {tab === 'chat' && <>
         <div className="messages" aria-live="polite">
           {messages.length === 0 && (

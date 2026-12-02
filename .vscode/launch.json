@@ -8,6 +8,23 @@
       "url": "http://localhost:5173",
       "webRoot": "${workspaceFolder}",
       "preLaunchTask": "Dev server"
+    },
+    {
+      "type": "node",
+      "request": "launch",
+      "name": "Test chatbot",
+      "runtimeExecutable": "node",
+      "runtimeArgs": [
+        "--test",
+        "--test-isolation=none",
+        "tests/tutor.test.mjs",
+        "tests/chat.test.mjs"
+      ],
+      "cwd": "${workspaceFolder}",
+      "console": "integratedTerminal",
+      "skipFiles": [
+        "<node_internals>/**"
+      ]
     }
   ]
 }

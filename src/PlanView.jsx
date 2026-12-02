@@ -7,7 +7,7 @@ import { emailLink, planText, smsLink } from './plan/share.js'
 const MARKS = [['done', 'Done'], ['partial', 'Half'], ['missed', 'Missed']]
 const AI_DAYS = 45 // keeps the message to the tutor a sensible length
 
-export default function PlanView({ plan, today, busy, reminder, onReminder, onMark, onRevise, onDelete, onAsk, scores, auto, onAuto, onUndo }) {
+export default function PlanView({ plan, today, busy, reminder, onReminder, onMark, onRevise, onDelete, onAsk, scores, auto, onAuto, onUndo, chatBusy }) {
   const [email, setEmail] = useState('')
   const [phone, setPhone] = useState('')
   const [message, setMessage] = useState('')
@@ -76,7 +76,7 @@ export default function PlanView({ plan, today, busy, reminder, onReminder, onMa
       {plan.leftOut.length > 0 && <p className="form-error">Not enough time for: {plan.leftOut.join(', ')}. Add hours or days, then revise or make a new plan.</p>}
       <div className="actions">
         <button className="primary" disabled={busy || over} onClick={onRevise}>{busy ? 'Revising…' : 'Revise plan'}</button>
-        <button disabled={over} onClick={ask}>Ask the AI tutor for details</button>
+        <button disabled={over || chatBusy} onClick={ask}>{chatBusy ? 'The tutor is answering…' : 'Ask the AI tutor for details'}</button>
         {plan.previous && !over && <button onClick={onUndo}>Undo automatic reschedule</button>}
         <button onClick={onDelete}>Delete plan</button>
       </div>
