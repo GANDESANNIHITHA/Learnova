@@ -1,9 +1,8 @@
 import { useState } from 'react'
 import { dateKey, newSessionId } from './storage.js'
 import { addDays, duration, pretty } from './plan/dates.js'
-import { createPlan, earliestStart, LEADS, leadStart, MAX_DAYS, neededMinutes, recommendStart, revisePlan, studyDays, weighTopics } from './plan/engine.js'
-import { getHolidays } from './plan/holidays.js'
-import { getForecast } from './plan/weather.js'
+import { createPlan, earliestStart, LEADS, leadStart, MAX_DAYS, neededMinutes, recommendStart, studyDays, weighTopics } from './plan/engine.js'
+import { nowMinutes, revision, surroundings, undo } from './plan/reschedule.js'
 import { TOPICS } from './curriculum.js'
 import { ScoresPanel, TripsPanel, HolidaysPanel, DAYS } from './PlannerPanels.jsx'
 import PlanView from './PlanView.jsx'
@@ -11,24 +10,9 @@ import PlanView from './PlanView.jsx'
 export const DEFAULT_PREFS = {
   hours: 2, startTime: '17:00', daysOff: [], country: '', city: null, holidayEffect: 'rest', longEffect: 'light',
   holidayChoice: {}, blocked: [], reminder: 15,
+  autoReschedule: true,
 }
-const nowMinutes = () => { const d = new Date(); return d.getHours() * 60 + d.getMinutes() }
 const splitTopics = (text) => [...new Map(text.split(/[,\n]/).map((t) => t.trim()).filter(Boolean).map((t) => [t.toLowerCase(), t])).values()]
-
-// Holidays and weather for a date range. A failed lookup becomes a warning; the plan is still made.
-async function surroundings(prefs, from, to) {
-  const warnings = []
-  let holidays = [], weather = {}
-  try {
-    const r = await getHolidays(prefs.country, addDays(from, -5), addDays(to, 5))
-    holidays = r.list
-    if (r.warning) warnings.push(r.warning)
-  } catch { warnings.push('Holidays could not be loaded, so they were not considered.') }
-  if (prefs.city) {
-    try { weather = await getForecast(prefs.city) } catch { warnings.push('The weather forecast could not be loaded, so it was not considered.') }
-  }
-  return { holidays, weather, warnings }
-}
 
 function StudyTime({ prefs, setPrefs }) {
   return (
@@ -51,10 +35,10 @@ function StudyTime({ prefs, setPrefs }) {
   )
 }
 
-export default function Planner({ level, data, update, user, onLogin, onAsk }) {
+export default function Planner({ level, data, update, user, onLogin, onAsk, focus }) {
   const { prefs, scores, hours } = data
   const plans = Object.values(data.plans).sort((a, b) => a.exam.localeCompare(b.exam))
-  const [openId, setOpenId] = useState(() => plans[0]?.id ?? null)
+  const [openId, setOpenId] = useState(() => (data.plans[focus] ? focus : plans[0]?.id ?? null))
   const [form, setForm] = useState({ subject: '', exam: '', topics: '', hard: '', lead: 'recommended', custom: '', calendarOnly: false })
   const [suggested, setSuggested] = useState('')
   const [busy, setBusy] = useState(false)
@@ -118,10 +102,8 @@ export default function Planner({ level, data, update, user, onLogin, onAsk }) {
     setBusy(true); setError(''); setNote('')
     try {
       const around = await surroundings(prefs, today, plan.exam)
-      const days = studyDays(today, plan.exam, { prefs: { ...prefs, hours: Number(prefs.hours) || plan.hours }, ...around, hours, calendarOnly: plan.calendarOnly })
-      // Use the plan as it is now, in case a session was marked while the forecast loaded.
-      update((d) => (d.plans[plan.id]
-        ? { plans: { ...d.plans, [plan.id]: revisePlan({ ...d.plans[plan.id], startTime: prefs.startTime }, { days, scores: d.scores, today, nowMin: nowMinutes() }) } } : {}))
+      const change = revision(around, today)
+      update((d) => change(d, plan.id))
       setNote(['Plan revised.', ...around.warnings].join(' '))
     } catch (err) {
       setError(`The plan could not be revised: ${err.message}`)
@@ -129,9 +111,13 @@ export default function Planner({ level, data, update, user, onLogin, onAsk }) {
   }
 
   function mark(planId, sessionId, status) {
-    update((d) => ({
-      plans: { ...d.plans, [planId]: { ...d.plans[planId], sessions: d.plans[planId].sessions.map((s) => (s.id === sessionId ? { ...s, status: s.status === status ? 'planned' : status, counted: !!s.counted && s.status === 'missed' } : s)) } },
-    }))
+    update((d) => {
+      const plan = d.plans[planId]
+      const old = plan.sessions.find((s) => s.id === sessionId)
+      const sessions = plan.sessions.map((s) => (s.id === sessionId ? { ...s, status: s.status === status ? 'planned' : status, counted: !!s.counted && s.status === 'missed' } : s))
+      // The plan was already adjusted for this session, so it needs adjusting again.
+      return { plans: { ...d.plans, [planId]: { ...plan, sessions, dirty: !!plan.dirty || !!old.counted } } }
+    })
   }
 
   function remove(plan) {
@@ -153,7 +139,7 @@ export default function Planner({ level, data, update, user, onLogin, onAsk }) {
       {note && <p className="banner" role="status">{note}</p>}
 
       {open && (
-        <PlanView key={open.id} plan={open} today={today} busy={busy} reminder={prefs.reminder} onReminder={(reminder) => setPrefs({ reminder })}
+        <PlanView key={open.id} plan={open} auto={prefs.autoReschedule} onAuto={(autoReschedule) => setPrefs({ autoReschedule })} onUndo={() => update((d) => ({ plans: { ...d.plans, [open.id]: undo(d.plans[open.id], today) } }))} today={today} busy={busy} reminder={prefs.reminder} onReminder={(reminder) => setPrefs({ reminder })}
           onMark={(id, status) => mark(open.id, id, status)} onRevise={() => revise(open)} onDelete={() => remove(open)} onAsk={onAsk} scores={scores} />
       )}
 

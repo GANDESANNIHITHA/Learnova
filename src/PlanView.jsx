@@ -7,13 +7,15 @@ import { emailLink, planText, smsLink } from './plan/share.js'
 const MARKS = [['done', 'Done'], ['partial', 'Half'], ['missed', 'Missed']]
 const AI_DAYS = 45 // keeps the message to the tutor a sensible length
 
-export default function PlanView({ plan, today, busy, reminder, onReminder, onMark, onRevise, onDelete, onAsk, scores }) {
+export default function PlanView({ plan, today, busy, reminder, onReminder, onMark, onRevise, onDelete, onAsk, scores, auto, onAuto, onUndo }) {
   const [email, setEmail] = useState('')
   const [phone, setPhone] = useState('')
   const [message, setMessage] = useState('')
   const [showAll, setShowAll] = useState(false)
   const p = progress(plan)
   const overdue = unmarked(plan, today).length
+  const [showPast, setShowPast] = useState(() => overdue > 0 || (!!plan.log[0]?.auto && plan.log[0].date === today))
+  const paused = auto && plan.holdUntil === today
   const over = today >= plan.exam
   const ahead = plan.sessions.filter((s) => s.date >= today)
   const past = plan.sessions.filter((s) => s.date < today)
@@ -70,14 +72,19 @@ export default function PlanView({ plan, today, busy, reminder, onReminder, onMa
       <progress max="100" value={p.pct} aria-label="Plan progress" />
       <p className="small">{p.pct}% done ({duration(p.done)} of {duration(p.total)})</p>
       {over && <p className="banner">The exam date has passed. Add your result under Past scores so your next plan can use it.</p>}
-      {!over && overdue > 0 && <p className="banner">{overdue} earlier session(s) aren't marked. Mark them under "Earlier sessions", or revise to count them as missed.</p>}
+      {!over && overdue > 0 && <p className="banner">{overdue} earlier session(s) aren't marked. Mark them under "Earlier sessions", or {auto && !paused ? 'they will be rescheduled automatically' : 'revise to count them as missed'}.</p>}
       {plan.leftOut.length > 0 && <p className="form-error">Not enough time for: {plan.leftOut.join(', ')}. Add hours or days, then revise or make a new plan.</p>}
       <div className="actions">
         <button className="primary" disabled={busy || over} onClick={onRevise}>{busy ? 'Revising…' : 'Revise plan'}</button>
         <button disabled={over} onClick={ask}>Ask the AI tutor for details</button>
+        {plan.previous && !over && <button onClick={onUndo}>Undo automatic reschedule</button>}
         <button onClick={onDelete}>Delete plan</button>
       </div>
-      {plan.log.length > 0 && <p className="small"><strong>Last revision ({pretty(plan.log[0].date)}):</strong> {plan.log[0].text}.</p>}
+      <label className="check small"><input type="checkbox" checked={auto} onChange={(e) => onAuto(e.target.checked)} />
+        Reschedule automatically when I miss a day (applies to all my plans)</label>
+      {paused && <p className="small">You undid a reschedule, so this plan is left alone until tomorrow. You can still press Revise plan.</p>}
+      {auto && <p className="hint small">A day counts as missed if its sessions aren't marked Done by midnight. If you did study, mark it Done under "Earlier sessions" and the plan adjusts again. This runs when StudyMate is open.</p>}
+      {plan.log.length > 0 && <p className="small"><strong>{plan.log[0].auto ? 'Rescheduled automatically' : 'Last revision'} ({pretty(plan.log[0].date)}):</strong> {plan.log[0].text}.</p>}
 
       {!over && (
         <details className="box">
@@ -104,7 +111,7 @@ export default function PlanView({ plan, today, busy, reminder, onReminder, onMa
       {message && <p className="small" role="status">{message}</p>}
 
       {past.length > 0 && (
-        <details className="box" open={overdue > 0}>
+        <details className="box" open={showPast} onToggle={(e) => setShowPast(e.currentTarget.open)}>
           <summary>Earlier sessions ({past.length})</summary>
           {[...new Set(past.map((s) => s.date))].reverse().map((d) => (
             <div key={d} className="plan-day"><h3>{pretty(d)}</h3><ul>{past.filter((s) => s.date === d).map(session)}</ul></div>

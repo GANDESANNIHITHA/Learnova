@@ -47,8 +47,13 @@ Made in the browser (`src/plan/`), tested with `npm test`:
 
 - **Reminders:** downloads an .ics file with alerts, plus "Add to Google" links. There is no live calendar sync.
 - **Revising:** mark sessions Done / Half / Missed, then Revise plan. Unmarked past sessions count as missed.
+- **Automatic rescheduling:** missed days are rescheduled when the app is open (can be turned off or undone). Catch-up is 30 minutes a day until the time is recovered.
 - **Email and SMS:** open the student's own app with the plan filled in. Automatic sending would need a server.
 - **Scores:** typed in or imported from CSV. Weak topics get more time.
 - **Holidays, weather, trips:** Nager.Date (country), a built-in India 2027 list, Open-Meteo (city, about 16 days), and trips from an .ics file read locally.
 - **Start date:** from today up to 12 months before the exam, with a recommended date.
 - India's festival dates need adding to `src/plan/holidays.js` each year (source: the DoPT holiday order).
+
+## Voice recorder
+
+The microphone button beside the question box records voice notes (up to 10 minutes each), kept only in the browser (`src/voiceNotes.js`). Speech to text is optional and uses the browser's own service, so it isn't available everywhere. Audio is never sent to the tutor, only text the student chooses to send.

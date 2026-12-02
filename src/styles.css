@@ -118,3 +118,18 @@ progress { width: 100%; accent-color: var(--brand); }
 .session .when { min-width: 110px; color: var(--muted); } .session .what { flex: 1; min-width: 150px; } .session em { font-style: normal; font-weight: 600; }
 .session.done .what { text-decoration: line-through; } .session.missed { background: #fff0f0; }
 .marks { display: flex; gap: 6px; align-items: center; font-size: .8rem; } .marks a { color: var(--brand); }
+
+/* Voice recorder and reschedule notice */
+.voice { border: 1px solid var(--line); border-radius: 12px; padding: 10px 14px; margin-top: 8px; display: flex; flex-direction: column; gap: 8px; max-height: 45%; overflow-y: auto; }
+.voice > * { flex-shrink: 0; }
+.voice p { margin: 0; } .voice-head { display: flex; justify-content: space-between; align-items: center; } .voice-head button { padding: 2px 10px; }
+.voice .actions { align-items: center; }
+.clock { font-variant-numeric: tabular-nums; font-size: .88rem; } .clock.recording { color: #a31c1c; font-weight: 600; }
+.heard { background: var(--bg); border-radius: 10px; padding: 6px 10px; overflow-wrap: anywhere; }
+.voice-list { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 10px; }
+.voice-list li { display: flex; flex-direction: column; gap: 6px; border-top: 1px solid var(--line); padding-top: 8px; }
+.voice-list audio { width: 100%; height: 40px; }
+.voice-list button, .voice-list .button { padding: 4px 12px; font-size: .82rem; }
+.mic.on { background: var(--brand-soft); border-color: var(--brand); }
+.moved { display: flex; flex-wrap: wrap; gap: 8px; justify-content: space-between; align-items: center; margin-bottom: 8px; } .moved > span:first-child { flex: 1; min-width: 200px; }
+.moved button { padding: 4px 12px; font-size: .82rem; }

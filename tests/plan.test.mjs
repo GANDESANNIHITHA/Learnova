@@ -145,3 +145,44 @@ test('share links stay short; csv import', () => {
   assert.equal(r.skipped, 1)
   assert.deepEqual([r.list[0].max, r.list[1].max], [20, 100])
 })
+
+test('missed days are noticed, and adjusted only once', () => {
+  const { plan, days } = make()
+  assert.equal(E.needsReschedule(plan, '2027-01-04'), false) // today isn't missed until it is over
+  assert.equal(E.needsReschedule(plan, '2027-01-05'), true)
+  const r = E.revisePlan(plan, { days, scores: [], today: '2027-01-05', nowMin: 480, auto: true })
+  assert.equal(E.needsReschedule(r, '2027-01-05'), false)
+  assert.equal(r.log[0].auto, true)
+  const done = make().plan
+  for (const s of done.sessions) if (s.date === '2027-01-04') s.status = 'done'
+  assert.equal(E.needsReschedule(done, '2027-01-05'), false)
+  done.sessions.find((s) => s.date === '2027-01-04').status = 'missed'
+  assert.equal(E.needsReschedule(done, '2027-01-04'), true) // marked missed today
+})
+const catchUps = (p, from) => Object.entries(p.notes).filter(([d, n]) => d > from && n.includes('Catch-up: +30m')).map(([d]) => d)
+test('catch-up time still owed survives later revisions, and ends when recovered', () => {
+  const { plan, days } = make()
+  const revise = (p, today) => E.revisePlan(p, { days: days.filter((d) => d.date >= today), scores: [], today, nowMin: 480 })
+  let p = revise(plan, '2027-01-05') // missed 120 min
+  assert.deepEqual(catchUps(p, '2027-01-05'), ['2027-01-06', '2027-01-07', '2027-01-08', '2027-01-09'])
+  p = revise(p, '2027-01-05')
+  assert.equal(catchUps(p, '2027-01-05').length, 4)
+  for (const today of ['2027-01-06', '2027-01-07', '2027-01-08', '2027-01-09', '2027-01-10']) {
+    p = { ...p, sessions: p.sessions.map((s) => (s.status === 'planned' && s.date < today ? { ...s, status: 'done' } : s)) }
+    assert.equal(E.needsReschedule(p, today), false)
+  }
+  assert.equal(catchUps(revise(p, '2027-01-10'), '2027-01-10').length, 0)
+})
+test('marking a rescheduled day as done removes its catch-up', () => {
+  const { plan, days } = make()
+  let p = E.revisePlan(plan, { days, scores: [], today: '2027-01-05', nowMin: 480 })
+  p = { ...p, dirty: true, sessions: p.sessions.map((s) => (s.date === '2027-01-04' ? { ...s, status: 'done', counted: false } : s)) }
+  assert.equal(E.needsReschedule(p, '2027-01-05'), true)
+  p = E.revisePlan(p, { days, scores: [], today: '2027-01-05', nowMin: 480 })
+  assert.equal(catchUps(p, '2027-01-05').length, 0)
+  assert.equal(E.needsReschedule(p, '2027-01-05'), false)
+})
+test('time that cannot be recovered before the exam is reported', () => {
+  const { plan, days } = make({ exam: '2027-01-08' })
+  assert.match(E.revisePlan(plan, { days: days.filter((d) => d.date >= '2027-01-07'), scores: [], today: '2027-01-07', nowMin: 480 }).log[0].text, /can't be made up/)
+})

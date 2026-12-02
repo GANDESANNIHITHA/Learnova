@@ -175,24 +175,35 @@ export function createPlan({ id, subject, level, exam, start, days, topics, scor
 }
 
 export const credit = (s) => (s.status === 'done' ? s.minutes : s.status === 'partial' ? s.minutes / 2 : 0)
+const lostMinutes = (s) => s.minutes - credit(s)
+// True when study was missed and the plan hasn't been adjusted for it, or a marked session changed afterwards.
+export const needsReschedule = (plan, today) => !!plan.dirty || plan.sessions.some((s) =>
+  (s.status === 'planned' ? s.date < today : s.date <= today && !s.counted && lostMinutes(s) > 0))
 export const unmarked = (plan, today) => plan.sessions.filter((s) => s.status === 'planned' && s.date < today)
 const endOf = (s) => toMinutes(s.time) + s.minutes
 
 // Keep what happened, re-plan the rest. Unmarked past sessions count as missed.
-export function revisePlan(plan, { days, scores, today, nowMin }) {
+export function revisePlan(plan, { days, scores, today, nowMin, auto = false }) {
   const history = plan.sessions.filter((s) => s.status !== 'planned' || s.date < today)
     .map((s) => (s.status === 'planned' ? { ...s, status: 'missed' } : s))
   const replaced = plan.sessions.filter((s) => s.status === 'planned' && s.date >= today)
-  const missed = history.filter((s) => !s.counted).reduce((n, s) => n + s.minutes - credit(s), 0)
-  let lost = missed
+  const missed = history.filter((s) => !s.counted).reduce((n, s) => n + lostMinutes(s), 0)
+  const todays = history.filter((s) => s.date === today)
+  const usedToday = todays.reduce((n, s) => n + s.minutes, 0)
+  // Time still owed = everything lost so far, minus catch-up time that past days already included.
+  const baseToday = days.find((d) => d.date === today)?.minutes ?? 0
+  const servedToday = plan.notes[today]?.includes(CATCH_UP) && usedToday > baseToday
+  const served = Object.entries(plan.notes).filter(([d, n]) => d < today && n.includes(CATCH_UP)).length + (servedToday ? 1 : 0)
+  const owed = Math.max(0, history.reduce((n, s) => n + lostMinutes(s), 0) - served * BLOCK)
+  let lost = owed
   // Extra 30 min a day until missed time is recovered; never on rest, light or trip days.
   let usable = days.filter((d) => d.date >= today && d.date >= plan.start).map((d) => {
-    if (lost <= 0 || !d.minutes || !d.full || d.date === today) return d
+    if (d.date === today) return servedToday ? { ...d, notes: [...d.notes, CATCH_UP] } : d
+    if (lost <= 0 || !d.minutes || !d.full) return d
     lost -= BLOCK
     return { ...d, minutes: Math.min(720, d.minutes + BLOCK), notes: [...d.notes, CATCH_UP] }
   })
-  const todays = history.filter((s) => s.date === today)
-  usable = trimToday(usable, today, nowMin, plan.startTime, todays.reduce((n, s) => n + s.minutes, 0),
+  usable = trimToday(usable, today, nowMin, plan.startTime, usedToday,
     Math.max(0, ...todays.map((s) => endOf(s) + BREAK)))
   const weighted = weighTopics(plan.topics, scores, plan.subject).map((t) => ({
     ...t, done: history.filter((s) => s.kind === 'learn' && s.topic === t.name).reduce((n, s) => n + credit(s), 0),
@@ -202,11 +213,12 @@ export function revisePlan(plan, { days, scores, today, nowMin }) {
   let nextId = plan.nextId
   const fresh = sessions.map((s, i) => ({ ...s, id: replaced[i]?.id ?? `${plan.id}-${nextId++}` }))
   const past = Object.fromEntries(Object.entries(plan.notes).filter(([d]) => d < today))
-  const catchUp = usable.filter((d) => d.notes.includes(CATCH_UP)).length
+  const catchUp = usable.filter((d) => d.date > today && d.notes.includes(CATCH_UP)).length
   const weak = weighted.filter((t) => t.pct != null && t.pct < 60).map((t) => `${t.name} (${Math.round(t.pct)}%)`)
   const text = [
     missed ? `${Math.round(missed)} min missed` : 'Nothing new missed',
-    catchUp ? `added 30 min on ${catchUp} day(s)` : '',
+    catchUp ? `30 min of catch-up on ${catchUp} day(s)` : '',
+    lost > 0 ? `${Math.round(lost)} min can't be made up before the exam` : '',
     weak.length ? `more time for ${weak.join(', ')}` : '',
     `${fresh.length} session(s) ahead`,
   ].filter(Boolean).join('; ')
@@ -214,7 +226,7 @@ export function revisePlan(plan, { days, scores, today, nowMin }) {
     ...plan, sessions: [...history.map((s) => ({ ...s, counted: true })), ...fresh], nextId,
     notes: { ...past, ...dayNotes(usable) }, revision: plan.revision + 1, leftOut,
     cancelled: [...plan.cancelled, ...replaced.slice(sessions.length)].filter((s) => s.date >= today),
-    log: [{ date: today, text }, ...plan.log].slice(0, 20),
+    dirty: false, log: [{ date: today, text, auto }, ...plan.log].slice(0, 20),
   }
 }
 export function progress(plan) {

@@ -4,6 +4,9 @@ import { sendMessage } from './api.js'
 import { read, write, readJson, newSessionId } from './storage.js'
 import Header from './Header.jsx'
 import Message from './Message.jsx'
+import VoiceRecorder from './VoiceRecorder.jsx'
+import { duePlans, revision, surroundings, undo } from './plan/reschedule.js'
+import { dateKey } from './storage.js'
 import Planner, { DEFAULT_PREFS } from './Planner.jsx'
 import StudyCalendar from './StudyCalendar.jsx'
 import HistoryDialog from './HistoryDialog.jsx'
@@ -22,6 +25,10 @@ export default function Workspace({ user, onLogin, onLogout }) {
   const [errors, setErrors] = useState({})
   const [showHistory, setShowHistory] = useState(false)
   const [tab, setTab] = useState('chat')
+  const [focus, setFocus] = useState(null)
+  const [voice, setVoice] = useState(false)
+  const [tick, setTick] = useState(0)
+  const rescheduling = useRef(false)
   const [saveFailed, setSaveFailed] = useState(false)
   const deleted = useRef(new Set())
   const bottom = useRef(null)
@@ -31,6 +38,32 @@ export default function Workspace({ user, onLogin, onLogout }) {
   const error = errors[currentId]
 
   useEffect(() => { if (dataKey) setSaveFailed(!write(dataKey, JSON.stringify(data))) }, [data, dataKey])
+  // Check for missed days when the app opens, when it is looked at again, and every few minutes (e.g. past midnight).
+  useEffect(() => {
+    const again = () => { if (!document.hidden) setTick((t) => t + 1) }
+    const timer = setInterval(again, 300000)
+    document.addEventListener('visibilitychange', again)
+    window.addEventListener('online', again)
+    return () => { clearInterval(timer); document.removeEventListener('visibilitychange', again); window.removeEventListener('online', again) }
+  }, [])
+  useEffect(() => {
+    if (!duePlans(data).length) return
+    // A short wait, so marking several sessions causes one reschedule.
+    const timer = setTimeout(async () => {
+      if (rescheduling.current) return
+      rescheduling.current = true
+      try {
+        const today = dateKey()
+        const until = duePlans(data, today).map((p) => p.exam).sort().at(-1)
+        if (!until) return
+        const around = await surroundings(data.prefs, today, until)
+        if (around.holidaysFailed) return // better late than planned on a holiday; tried again later
+        const change = revision(around, today, { auto: true })
+        setData((d) => duePlans(d, today).reduce((all, p) => ({ ...all, ...change(all, p.id) }), d))
+      } finally { rescheduling.current = false }
+    }, 4000)
+    return () => clearTimeout(timer)
+  }, [data.plans, data.prefs.autoReschedule, tick])
   useEffect(() => { bottom.current?.scrollIntoView({ block: 'end' }) }, [messages.length, busy, currentId, tab])
 
   function addMessage(id, message) {
@@ -61,6 +94,8 @@ export default function Workspace({ user, onLogin, onLogout }) {
 
   function newChat() { setCurrentId(newSessionId()); setDraft(''); setTab('chat') }
   function ask(text) { setTab('chat'); send(text) }
+  const changePlan = (id, fn) => setData((d) => (d.plans[id] ? { ...d, plans: { ...d.plans, [id]: fn(d.plans[id]) } } : d))
+  const moved = Object.values(data.plans).filter((p) => p.unseen)
   const update = (change) => setData((d) => ({ ...d, ...change(d) }))
 
   function deleteChat(id) {
@@ -116,7 +151,17 @@ export default function Workspace({ user, onLogin, onLogout }) {
           <button className={tab === 'plan' ? 'on' : ''} aria-pressed={tab === 'plan'} onClick={() => setTab('plan')}>Study planner</button>
         </div>
         {saveFailed && <p className="form-error" role="alert">Your browser couldn't save data. It will be lost when you close this page.</p>}
-        {tab === 'plan' && <Planner level={level} data={data} update={update} user={user} onLogin={onLogin} onAsk={ask} />}
+        {moved.map((p) => (
+          <div key={p.id} className="banner moved" role="status">
+            <span><strong>{p.subject} plan rescheduled.</strong> {p.log[0]?.text}. If you use calendar reminders, import the calendar file again.</span>
+            <span className="actions">
+              <button onClick={() => { setFocus({ id: p.id, at: Date.now() }); setTab('plan'); changePlan(p.id, (x) => ({ ...x, unseen: false })) }}>View plan</button>
+              <button onClick={() => changePlan(p.id, (x) => undo(x, dateKey()))}>Undo</button>
+              <button aria-label={`Dismiss: ${p.subject} plan rescheduled`} onClick={() => changePlan(p.id, (x) => ({ ...x, unseen: false }))}>✕</button>
+            </span>
+          </div>
+        ))}
+        {tab === 'plan' && <Planner key={focus?.at ?? 'plans'} focus={focus?.id} level={level} data={data} update={update} user={user} onLogin={onLogin} onAsk={ask} />}
         {tab === 'chat' && <>
         <div className="messages" aria-live="polite">
           {messages.length === 0 && (
@@ -136,9 +181,11 @@ export default function Workspace({ user, onLogin, onLogout }) {
           )}
           <div ref={bottom} />
         </div>
+        {voice && <VoiceRecorder user={user} onClose={() => setVoice(false)} onText={(t) => setDraft((d) => (d.trim() ? `${d.trim()} ${t}` : t))} />}
         <form className="composer" onSubmit={(e) => { e.preventDefault(); send(draft) }}>
           <textarea rows="2" value={draft} onChange={(e) => setDraft(e.target.value)} onKeyDown={onKeyDown}
             placeholder="Ask your tutor…" aria-label="Your question" />
+          <button type="button" className={voice ? 'mic on' : 'mic'} aria-label="Voice recorder" aria-expanded={voice} title="Voice recorder" onClick={() => setVoice(!voice)}>🎤</button>
           <button className="primary" disabled={busy || !draft.trim()}>Send</button>
         </form>
         <p className="note">AI answers can be wrong. Confirm syllabus details with your school.</p>
