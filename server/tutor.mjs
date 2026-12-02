@@ -146,7 +146,8 @@ export function createTutor({
       if (req.method === 'OPTIONS') return send(204)
       if (req.method !== 'POST') throw new TutorError(405, 'Send messages with POST.')
       if (!/^application\/json\b/i.test(req.headers['content-type'] ?? '')) throw new TutorError(415, 'Send the message as JSON.')
-      const forwarded = trustProxy && String(req.headers['x-forwarded-for'] ?? '').split(',')[0].trim()
+      // Visitors can add to x-forwarded-for themselves, so prefer the address the host's network reports.
+      const forwarded = trustProxy && String(req.headers['cf-connecting-ip'] ?? req.headers['x-forwarded-for'] ?? '').split(',')[0].trim()
       send(200, await answer(await readBody(req), forwarded || req.socket.remoteAddress))
     } catch (e) {
       if (!(e instanceof TutorError)) log.error('[tutor]', e)

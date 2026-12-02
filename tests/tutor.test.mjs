@@ -127,3 +127,8 @@ test('without a backup model a hang still ends with a clear message', () => with
   next = { hang: true }
   assert.equal((await post(msg('q'))).status, 504)
 }))
+test('a visitor cannot dodge the limit by faking an address', () => withTutor({ perMinute: 1, trustProxy: true }, async (post) => {
+  assert.equal((await post(msg('1'), { 'cf-connecting-ip': '203.0.113.5', 'x-forwarded-for': '1.1.1.1' })).status, 200)
+  assert.equal((await post(msg('2'), { 'cf-connecting-ip': '203.0.113.5', 'x-forwarded-for': '2.2.2.2' })).status, 429)
+  assert.equal((await post(msg('3'), { 'cf-connecting-ip': '203.0.113.6' })).status, 200)
+}))
