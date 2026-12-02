@@ -4,7 +4,7 @@ import { createServer } from 'node:http'
 import { createTutor } from './tutor.mjs'
 
 const e = process.env
-const origins = new Set((e.ALLOWED_ORIGINS || 'https://gandesannihitha.github.io,https://studymate-ui-20eq.onrender.com').split(',').map((o) => o.trim()))
+const origins = new Set((e.ALLOWED_ORIGINS || 'https://gandesannihitha.github.io,https://studymate-ui-live.onrender.com').split(',').map((o) => o.trim()))
 const tutor = createTutor({
   apiKey: e.GEMINI_API_KEY?.trim(), model: e.GEMINI_MODEL || undefined, backupModel: e.GEMINI_BACKUP_MODEL || undefined, baseUrl: e.GEMINI_BASE_URL || undefined,
   perMinute: Number(e.PER_MINUTE) || undefined, perDay: Number(e.PER_DAY) || undefined,

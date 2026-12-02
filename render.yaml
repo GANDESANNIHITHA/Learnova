@@ -1,13 +1,35 @@
-# Render Blueprint: builds the site on every push to main.
+# Render Blueprint: hosts the website and the AI tutor, and redeploys both on every push to main.
 services:
   - type: web
-    name: studymate-ui
+    name: studymate-ui-live
     runtime: static
     branch: main
     autoDeployTrigger: commit
-    # The chat URL comes from .env.example unless VITE_CHAT_URL is set in Render's dashboard.
     buildCommand: cp .env.example .env && npm ci --include=dev && npm run build
     staticPublishPath: ./dist
     envVars:
       - key: NODE_VERSION
         value: "22"
+      # Overrides .env.example. If Render gives the tutor a different address, change it here.
+      - key: VITE_CHAT_URL
+        value: https://studymate-ui-tutor.onrender.com/chat
+
+  - type: web
+    name: studymate-ui-tutor
+    runtime: node
+    plan: free # sleeps after about 15 quiet minutes; the next question then takes up to a minute
+    branch: main
+    autoDeployTrigger: commit
+    buildCommand: echo "nothing to build"
+    startCommand: node server/index.mjs
+    healthCheckPath: /health
+    envVars:
+      - key: NODE_VERSION
+        value: "22"
+      # Never written in this file: Render asks for it when the Blueprint is created.
+      - key: GEMINI_API_KEY
+        sync: false
+      - key: TRUST_PROXY
+        value: "1"
+      - key: ALLOWED_ORIGINS
+        value: https://gandesannihitha.github.io,https://studymate-ui-live.onrender.com
