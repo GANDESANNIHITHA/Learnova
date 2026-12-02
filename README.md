@@ -25,3 +25,11 @@ React interface for the studymate n8n chat workflow.
 - The login is not real security: anyone with access to the browser can read the saved data. Use a hosted auth service
   and database before relying on it, and protect the chat webhook on the server.
 - Reopened chats show saved messages; the tutor's own memory of them may have reset.
+
+## Live site and automatic deploys
+
+- Live at https://gandesannihitha.github.io/studymate-ui/
+- Every push to `main` runs `.github/workflows/deploy.yml`, which builds and publishes to GitHub Pages (about 1 minute).
+- In VS Code, committing from Source Control also pushes (`git.postCommitCommand`), so commit = deploy.
+  Or run the task **Publish (commit all + push)** (Terminal → Run Task).
+- **Dev server** task / **StudyMate (dev server)** debug config run the app locally at http://localhost:5173.

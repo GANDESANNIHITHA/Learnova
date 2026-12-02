@@ -1,0 +1,33 @@
+{
+  "version": "2.0.0",
+  "tasks": [
+    {
+      "label": "Dev server",
+      "type": "npm",
+      "script": "dev",
+      "isBackground": true,
+      "problemMatcher": {
+        "pattern": { "regexp": "^$" },
+        "background": { "activatesOn": "VITE", "beginsPattern": "VITE", "endsPattern": "Local:" }
+      },
+      "group": { "kind": "build", "isDefault": false }
+    },
+    {
+      "label": "Build",
+      "type": "npm",
+      "script": "build",
+      "problemMatcher": [],
+      "group": { "kind": "build", "isDefault": true }
+    },
+    {
+      "label": "Publish (commit all + push)",
+      "type": "shell",
+      "command": "git add -A && git commit -m \"${input:message}\" && git push",
+      "options": { "shell": { "executable": "cmd.exe", "args": ["/d", "/c"] } },
+      "problemMatcher": []
+    }
+  ],
+  "inputs": [
+    { "id": "message", "type": "promptString", "description": "Commit message", "default": "Update StudyMate" }
+  ]
+}

@@ -1,0 +1,11 @@
+{
+  // Commit in the Source Control panel -> pushes to GitHub -> GitHub Actions redeploys the site.
+  "git.postCommitCommand": "push",
+  "git.enableSmartCommit": true,
+  "git.smartCommitChanges": "all",
+  "git.confirmSync": false,
+  "git.autofetch": true,
+  "git.pruneOnFetch": true,
+  "editor.formatOnSave": false,
+  "files.eol": "\n"
+}
