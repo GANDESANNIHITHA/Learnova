@@ -9,6 +9,7 @@ import { basename, join } from 'node:path'
 const CHECK_MS = 2000 // how often to look for changes
 const QUIET_MS = Number(process.env.AUTO_PUBLISH_QUIET_MS || 6000) // wait until you stop saving for this long
 const RETRY_MS = 30000 // wait before retrying a failed push
+const LOCK_STALE_MS = 180000
 const BRANCH = 'main'
 const SITE = 'https://gandesannihitha.github.io/studymate-ui/'
 // The repo is public, so anything that looks like a secret stops the publish.
@@ -30,12 +31,12 @@ if (!top.ok) { console.error('Not a git repository.'); process.exit(1) }
 process.chdir(top.out.trim())
 const gitDir = git('rev-parse', '--absolute-git-dir').out.trim()
 
-// Only one watcher per repo.
+// Only one watcher per repo. A running watcher keeps refreshing the lock, so one left by a killed watcher goes stale.
 const lock = join(gitDir, 'auto-publish.lock')
 const running = (pid) => { try { process.kill(pid, 0); return true } catch (e) { return e.code === 'EPERM' } }
 if (existsSync(lock)) {
   const pid = Number(readFileSync(lock, 'utf8'))
-  if (pid && running(pid)) { console.error(`Auto-publish is already running (process ${pid}).`); process.exit(0) }
+  if (pid && running(pid) && Date.now() - statSync(lock).mtimeMs < LOCK_STALE_MS) { console.error(`Auto-publish is already running (process ${pid}).`); process.exit(0) }
 }
 writeFileSync(lock, String(process.pid))
 process.on('exit', () => { try { if (readFileSync(lock, 'utf8') === String(process.pid)) rmSync(lock) } catch {} })
@@ -138,6 +139,7 @@ function check() {
 
 log('Auto-publish is ON: saving a file publishes it to the live site.')
 function loop() {
+  try { writeFileSync(lock, String(process.pid)) } catch {}
   try { check() } catch (e) { notice(`Error: ${e.message}`) }
   setTimeout(loop, CHECK_MS)
 }
