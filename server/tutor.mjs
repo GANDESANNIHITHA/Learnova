@@ -48,7 +48,7 @@ export function createTutor({
   // A model's private steps are only sent back to the same model; another model gets the visible answers.
   const inputFor = (turns, question, name) => [...turns.flatMap((t) => [t.question, ...(t.model === name ? t.steps : t.steps.filter((s) => s.type === 'model_output'))]), question]
 
-  // When Gemini is overloaded: try again once, then use the backup model.
+  // When Gemini is overloaded: try again once, then use the backup model. Each model has its own quota, so a used-up one goes straight to the backup.
   async function askGemini(past, question, isTimetable) {
     const names = [model, model, ...(backupModel && backupModel !== model ? [backupModel] : [])]
     const end = Date.now() + timeoutMs
@@ -62,7 +62,8 @@ export function createTutor({
         return { data, name }
       } catch (e) {
         if (!e.busy || last || end - Date.now() < retryMs) throw e
-        if (e.status === 504) skip = name // a model that hangs isn't worth waiting for twice
+        if (e.quota && !names.slice(i + 1).some((n) => n !== name)) throw e
+        if (e.status === 504 || e.quota) skip = name // a model that hangs or has no quota left isn't worth asking twice
         if (names[i + 1] === name && skip !== name) await new Promise((r) => setTimeout(r, retryMs))
       }
     }
@@ -86,7 +87,7 @@ export function createTutor({
       const detail = String(data?.error?.message ?? '').replaceAll(apiKey, '[key]').slice(0, 300)
       log.error(`[tutor] ${model} answered ${res.status}: ${detail}`)
       if (res.status === 401 || res.status === 403 || (res.status === 400 && /api.?key/i.test(detail))) throw new TutorError(503, 'The tutor’s Gemini key was not accepted. Check GEMINI_API_KEY.')
-      if (res.status === 429) throw new TutorError(503, 'The tutor has used up its Gemini quota for now. Please try again later.')
+      if (res.status === 429) throw Object.assign(busy(new TutorError(503, 'The tutor has used up its Gemini quota for now. Please try again later.')), { quota: true })
       if (res.status === 404) throw new TutorError(503, `The Gemini model "${model}" is not available. Check GEMINI_MODEL.`)
       if (res.status === 503) throw busy(new TutorError(503, 'Gemini is very busy right now. Please try again in a minute.'))
       if (res.status >= 500) throw busy(new TutorError(502, 'Gemini had a problem answering. Please try again.'))

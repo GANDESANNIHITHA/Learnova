@@ -114,7 +114,21 @@ test('a hanging model is not waited for twice', () => withTutor({ attemptMs: 100
   assert.deepEqual(models(), ['gemini-3.8-flash', 'gemini-3.5-flash-lite'])
 }))
 test('problems that trying again cannot fix are not retried', () => withTutor({}, async (post) => {
-  for (const code of [400, 403, 404, 429]) { seen = []; next = down(code); await post(msg('q')); assert.equal(seen.length, 1, String(code)) }
+  for (const code of [400, 403, 404]) { seen = []; next = down(code); await post(msg('q')); assert.equal(seen.length, 1, String(code)) }
+}))
+test('a used-up quota goes straight to the backup model', () => withTutor({}, async (post) => {
+  next = (m) => (m === 'gemini-3.8-flash' ? down(429) : ok('backup'))
+  assert.equal((await post(msg('q'))).data.output, 'backup')
+  assert.deepEqual(models(), ['gemini-3.8-flash', 'gemini-3.5-flash-lite'])
+  seen = []; next = down(429)
+  const r = await post(msg('q', 's2'))
+  assert.deepEqual([r.status, models()], [503, ['gemini-3.8-flash', 'gemini-3.5-flash-lite']])
+  assert.match(r.data.error, /quota/)
+}))
+test('a used-up quota is not asked again when there is no backup model', () => withTutor({ backupModel: '' }, async (post) => {
+  next = down(429)
+  assert.match((await post(msg('q'))).data.error, /quota/)
+  assert.equal(seen.length, 1)
 }))
 test('a conversation continues when the model changes, without the other model’s private steps', () => withTutor({}, async (post) => {
   next = (m) => (m === 'gemini-3.8-flash' ? down() : ok('from backup'))
