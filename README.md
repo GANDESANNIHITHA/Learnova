@@ -65,5 +65,5 @@ The microphone button beside the question box records voice notes (up to 10 minu
 - **In VS Code:** put `GEMINI_API_KEY=...` in `.env` (never in `.env.example`, which is public) and run `npm run dev`. The chatbot then uses the local tutor. If the line is there but empty, the chatbot says the key is missing. Without the line it uses `VITE_CHAT_URL`.
 - **Test and debug the chatbot:** `npm run test:chat`, or Run and Debug → **Test chatbot** in VS Code (breakpoints work). It uses stand-ins, so it needs no key, n8n or internet.
 - **Hosted:** `npm run tutor` runs it alone (`/chat` and `/health`). Set `VITE_CHAT_URL` to its `/chat` address when building the site.
-- The model is `gemini-3.8-flash` unless `GEMINI_MODEL` is set. Google may use free-tier messages to improve its products.
+- The model is `gemini-3.8-flash` unless `GEMINI_MODEL` is set. If it is overloaded, the tutor tries once more, then uses `gemini-3.5-flash-lite` (`GEMINI_BACKUP_MODEL`). Google may use free-tier messages to improve its products.
 - Limits: 15 messages a minute per visitor, 400 a day in total, and only the listed websites. Chats are kept in memory for an hour.

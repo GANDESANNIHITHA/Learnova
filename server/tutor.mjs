@@ -21,8 +21,8 @@ export function replyText(data) {
 }
 
 export function createTutor({
-  apiKey = '', model = 'gemini-3.8-flash', baseUrl = 'https://generativelanguage.googleapis.com', allowOrigin = () => false,
-  perMinute = 15, perDay = 400, trustProxy = false, timeoutMs = 75000, log = console,
+  apiKey = '', model = 'gemini-3.8-flash', backupModel = 'gemini-3.5-flash-lite', baseUrl = 'https://generativelanguage.googleapis.com', allowOrigin = () => false,
+  perMinute = 15, perDay = 400, trustProxy = false, timeoutMs = 75000, attemptMs = 35000, retryMs = 1000, log = console,
 } = {}) {
   const sessions = new Map(), visitors = new Map()
   let day = '', used = 0
@@ -45,28 +45,54 @@ export function createTutor({
     if (sessions.size > MAX_SESSIONS) sessions.delete(sessions.keys().next().value)
   }
 
-  async function askGemini(input, isTimetable) {
+  // A model's private steps are only sent back to the same model; another model gets the visible answers.
+  const inputFor = (turns, question, name) => [...turns.flatMap((t) => [t.question, ...(t.model === name ? t.steps : t.steps.filter((s) => s.type === 'model_output'))]), question]
+
+  // When Gemini is overloaded: try again once, then use the backup model.
+  async function askGemini(past, question, isTimetable) {
+    const names = [model, model, ...(backupModel && backupModel !== model ? [backupModel] : [])]
+    const end = Date.now() + timeoutMs
+    let skip = ''
+    for (let i = 0; ; i++) {
+      const name = names[i], last = i === names.length - 1
+      if (name === skip && !last) continue
+      const left = end - Date.now()
+      try {
+        const data = await askModel(name, inputFor(past, question, name), isTimetable, Math.max(1, last ? left : Math.min(left, attemptMs)))
+        return { data, name }
+      } catch (e) {
+        if (!e.busy || last || end - Date.now() < retryMs) throw e
+        if (e.status === 504) skip = name // a model that hangs isn't worth waiting for twice
+        if (names[i + 1] === name && skip !== name) await new Promise((r) => setTimeout(r, retryMs))
+      }
+    }
+  }
+  const busy = (e) => Object.assign(e, { busy: true })
+  async function askModel(model, input, isTimetable, ms) {
     let res
     try {
       res = await fetch(baseUrl + PATH, {
-        method: 'POST', signal: AbortSignal.timeout(timeoutMs),
+        method: 'POST', signal: AbortSignal.timeout(ms),
         headers: { 'Content-Type': 'application/json', 'x-goog-api-key': apiKey, 'Api-Revision': '2026-05-20' },
         body: JSON.stringify({ model, input, store: false, system_instruction: instructions(isTimetable), generation_config: { max_output_tokens: 8192, thinking_level: 'low' } }),
       })
     } catch (e) {
-      log.error(`[tutor] Gemini could not be reached: ${e.name}`)
-      throw e.name === 'TimeoutError' ? new TutorError(504, 'The tutor took too long to answer. Please try again.') : new TutorError(502, 'The tutor could not reach Gemini. Check the internet connection.')
+      log.error(`[tutor] ${model} could not be reached: ${e.name}`)
+      throw e.name === 'TimeoutError' ? busy(new TutorError(504, 'The tutor took too long to answer. Please try again.')) : new TutorError(502, 'The tutor could not reach Gemini. Check the internet connection.')
     }
     const raw = await res.json().catch(() => null)
     const data = Array.isArray(raw) ? raw[0] : raw // Gemini wraps errors in a list
     if (!res.ok) {
       const detail = String(data?.error?.message ?? '').replaceAll(apiKey, '[key]').slice(0, 300)
-      log.error(`[tutor] Gemini answered ${res.status}: ${detail}`)
+      log.error(`[tutor] ${model} answered ${res.status}: ${detail}`)
       if (res.status === 401 || res.status === 403 || (res.status === 400 && /api.?key/i.test(detail))) throw new TutorError(503, 'The tutor’s Gemini key was not accepted. Check GEMINI_API_KEY.')
       if (res.status === 429) throw new TutorError(503, 'The tutor has used up its Gemini quota for now. Please try again later.')
       if (res.status === 404) throw new TutorError(503, `The Gemini model "${model}" is not available. Check GEMINI_MODEL.`)
-      throw new TutorError(502, 'Gemini had a problem answering. Please try again.')
+      if (res.status === 503) throw busy(new TutorError(503, 'Gemini is very busy right now. Please try again in a minute.'))
+      if (res.status >= 500) throw busy(new TutorError(502, 'Gemini had a problem answering. Please try again.'))
+      throw new TutorError(502, 'Gemini did not accept the question. Please try again.')
     }
+    if (!data) throw busy(new TutorError(502, 'Gemini sent an answer that could not be read. Please try again.'))
     return data
   }
 
@@ -79,14 +105,14 @@ export function createTutor({
     limit(ip)
     const past = history(sessionId)
     const question = { type: 'user_input', content: [{ type: 'text', text: chatInput }] }
-    const data = await askGemini([...past.flat(), question], /^\s*timetable:/i.test(chatInput))
+    const { data, name } = await askGemini(past, question, /^\s*timetable:/i.test(chatInput))
     const text = replyText(data)
     if (!text) {
       log.error(`[tutor] Gemini gave no text (status ${data?.status})`)
       throw new TutorError(502, 'The tutor could not answer that. Try asking it another way.')
     }
     // Gemini asks for its own steps to be sent back unchanged.
-    remember(sessionId, [...past, [question, ...data.steps]])
+    remember(sessionId, [...past, { model: name, question, steps: data.steps }])
     return { output: data.status === 'incomplete' ? `${text}\n\n*(The answer was cut short. Ask me to continue.)*` : text }
   }
 

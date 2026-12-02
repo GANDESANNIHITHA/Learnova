@@ -13,8 +13,9 @@ before(async () => {
     req.on('data', (c) => { b += c })
     req.on('end', () => {
       seen.push({ url: req.url, key: req.headers['x-goog-api-key'], body: JSON.parse(b) })
-      if (next.hang) return
-      res.writeHead(next.code, { 'Content-Type': 'application/json' }); res.end(JSON.stringify(next.body))
+      const now = typeof next === 'function' ? next(seen.at(-1).body.model, seen.length) : next
+      if (now.hang) return
+      res.writeHead(now.code, { 'Content-Type': 'application/json' }); res.end(JSON.stringify(now.body))
     })
   })
   geminiUrl = await listen(gemini)
@@ -24,7 +25,7 @@ beforeEach(() => { seen = []; next = ok('Hello') })
 
 const logs = []
 async function withTutor(options, work) {
-  const s = createServer(createTutor({ apiKey: 'SECRET-KEY', baseUrl: geminiUrl, allowOrigin: (o) => o === 'https://good.test', log: { error: (...a) => logs.push(a.join(' ')) }, ...options }))
+  const s = createServer(createTutor({ apiKey: 'SECRET-KEY', baseUrl: geminiUrl, allowOrigin: (o) => o === 'https://good.test', retryMs: 10, log: { error: (...a) => logs.push(a.join(' ')) }, ...options }))
   const url = await listen(s)
   const post = async (body, headers = {}) => {
     const r = await fetch(url, { method: 'POST', headers: { 'Content-Type': 'application/json', ...headers }, body: typeof body === 'string' ? body : JSON.stringify(body) })
@@ -59,7 +60,7 @@ test('a failed question is not remembered, so Try again works', () => withTutor(
   assert.equal(seen[1].body.input.length, 1)
 }))
 test('explains key, quota, model and empty-answer problems without leaking the key', () => withTutor({}, async (post) => {
-  const cases = [[400, 'API key not valid: SECRET-KEY', /key was not accepted/], [403, 'no', /key was not accepted/], [429, 'quota', /quota/], [404, 'model', /not available/], [400, 'other', /problem answering/]]
+  const cases = [[400, 'API key not valid: SECRET-KEY', /key was not accepted/], [403, 'no', /key was not accepted/], [429, 'quota', /quota/], [404, 'model', /not available/], [400, 'other', /did not accept/], [500, 'x', /problem answering/], [503, 'x', /very busy/]]
   for (const [code, message, expect] of cases) {
     next = { code, body: code === 429 ? { error: { message } } : [{ error: { message } }] }
     const r = await post(msg('q'))
@@ -93,3 +94,36 @@ test('limits each visitor and the whole day', async () => {
   await withTutor({ perMinute: 2 }, async (post) => { await post(msg('1')); await post(msg('2')); assert.equal((await post(msg('3'))).status, 429) })
   await withTutor({ perDay: 1 }, async (post) => { await post(msg('1')); assert.match((await post(msg('2'))).data.error, /limit for today/) })
 })
+const models = () => seen.map((s) => s.body.model)
+const down = (code = 503) => ({ code, body: { error: { message: 'high demand' } } })
+test('an overloaded Gemini is tried again, then the backup model answers', () => withTutor({}, async (post) => {
+  next = (m, n) => (n === 1 ? down() : ok('second try'))
+  assert.equal((await post(msg('q'))).data.output, 'second try')
+  assert.deepEqual(models(), ['gemini-3.8-flash', 'gemini-3.8-flash'])
+  seen = []; next = (m) => (m === 'gemini-3.8-flash' ? down() : ok('backup'))
+  assert.equal((await post(msg('q', 's2'))).data.output, 'backup')
+  assert.deepEqual(models(), ['gemini-3.8-flash', 'gemini-3.8-flash', 'gemini-3.5-flash-lite'])
+  seen = []; next = down()
+  const r = await post(msg('q', 's3'))
+  assert.deepEqual([r.status, seen.length], [503, 3])
+  assert.match(r.data.error, /very busy/)
+}))
+test('a hanging model is not waited for twice', () => withTutor({ attemptMs: 100 }, async (post) => {
+  next = (m) => (m === 'gemini-3.8-flash' ? { hang: true } : ok('backup'))
+  assert.equal((await post(msg('q'))).data.output, 'backup')
+  assert.deepEqual(models(), ['gemini-3.8-flash', 'gemini-3.5-flash-lite'])
+}))
+test('problems that trying again cannot fix are not retried', () => withTutor({}, async (post) => {
+  for (const code of [400, 403, 404, 429]) { seen = []; next = down(code); await post(msg('q')); assert.equal(seen.length, 1, String(code)) }
+}))
+test('a conversation continues when the model changes, without the other model’s private steps', () => withTutor({}, async (post) => {
+  next = (m) => (m === 'gemini-3.8-flash' ? down() : ok('from backup'))
+  await post(msg('one'))
+  seen = []; next = ok('from main')
+  await post(msg('two'))
+  assert.deepEqual(seen[0].body.input.map((i) => i.type), ['user_input', 'model_output', 'user_input'])
+}))
+test('without a backup model a hang still ends with a clear message', () => withTutor({ backupModel: '', attemptMs: 80, timeoutMs: 300 }, async (post) => {
+  next = { hang: true }
+  assert.equal((await post(msg('q'))).status, 504)
+}))

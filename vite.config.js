@@ -14,7 +14,7 @@ function localTutor(env) {
     configureServer(server) {
       if (!local) return
       server.middlewares.use('/api/chat', createTutor({
-        apiKey: key, model: env.GEMINI_MODEL || undefined, baseUrl: env.GEMINI_BASE_URL || undefined,
+        apiKey: key, model: env.GEMINI_MODEL || undefined, backupModel: env.GEMINI_BACKUP_MODEL || undefined, baseUrl: env.GEMINI_BASE_URL || undefined,
         allowOrigin: (o) => /^http:\/\/(localhost|127\.0\.0\.1)(:\d+)?$/.test(o),
       }))
       if (key) server.config.logger.info('  Tutor: running locally with Gemini')
