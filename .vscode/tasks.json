@@ -7,8 +7,8 @@
       "script": "dev",
       "isBackground": true,
       "problemMatcher": {
-        "pattern": { "regexp": "^$" },
-        "background": { "activatesOn": "VITE", "beginsPattern": "VITE", "endsPattern": "Local:" }
+        "pattern": { "regexp": "^__never__(.*):([0-9]+):(.*)$", "file": 1, "line": 2, "message": 3 },
+        "background": { "activeOnStart": true, "beginsPattern": "VITE", "endsPattern": "Local:" }
       },
       "group": { "kind": "build", "isDefault": false }
     },
