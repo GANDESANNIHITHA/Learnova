@@ -1,0 +1,13 @@
+# Render Blueprint: builds the site on every push to main.
+services:
+  - type: web
+    name: studymate-ui
+    runtime: static
+    branch: main
+    autoDeployTrigger: commit
+    # The chat URL comes from .env.example unless VITE_CHAT_URL is set in Render's dashboard.
+    buildCommand: cp .env.example .env && npm ci --include=dev && npm run build
+    staticPublishPath: ./dist
+    envVars:
+      - key: NODE_VERSION
+        value: "22"
