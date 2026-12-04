@@ -143,3 +143,12 @@ progress { width: 100%; accent-color: var(--brand); }
 .level.could-improve { background: #fff4d6; color: #5b4300; }
 .level.good { background: #dff5e3; color: #1d5a2c; }
 .tools { margin: 4px 0 0; padding-left: 18px; display: flex; flex-direction: column; gap: 3px; }
+/* Plans */
+.note.usage { margin-top: 4px; } .note.usage .link { padding: 0 2px; font-size: inherit; }
+dialog:has(.plans) { width: min(620px, calc(100vw - 32px)); }
+.plans { display: grid; grid-template-columns: repeat(auto-fit, minmax(220px, 1fr)); gap: 12px; }
+.plan-card { border: 1px solid var(--line); border-radius: 12px; padding: 12px 14px; display: flex; flex-direction: column; gap: 6px; }
+.plan-card h3 { margin: 0; font-size: 1.05rem; } .plan-card ul { margin: 0; padding-left: 18px; font-size: .88rem; display: flex; flex-direction: column; gap: 4px; }
+.plan-card .price { margin: 0; font-size: 1.3rem; font-weight: 700; }
+.plan-card.premium { border-color: var(--brand); background: var(--brand-soft); }
+.plan-card .primary { align-self: flex-start; margin-top: auto; }

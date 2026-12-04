@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from 'react'
 import { LEVELS, course, gradeLabel } from './curriculum.js'
-import { sendMessage, wakeTutor } from './api.js'
+import { atTime, freeUsage, freeUsedUp, sendMessage, wakeTutor } from './api.js'
 import { draftAfter, outgoing, withMessage } from './chat.js'
 import { read, write, readJson, newSessionId } from './storage.js'
 import Header from './Header.jsx'
@@ -11,6 +11,7 @@ import { dateKey } from './storage.js'
 import Planner, { DEFAULT_PREFS } from './Planner.jsx'
 import StudyCalendar from './StudyCalendar.jsx'
 import HistoryDialog from './HistoryDialog.jsx'
+import PlansDialog from './PlansDialog.jsx'
 
 // One workspace per user (guest = null). Only logged-in users' data is saved.
 export default function Workspace({ user, onLogin, onLogout }) {
@@ -26,6 +27,8 @@ export default function Workspace({ user, onLogin, onLogout }) {
   const [pending, setPending] = useState({})
   const [errors, setErrors] = useState({})
   const [showHistory, setShowHistory] = useState(false)
+  const [showPlans, setShowPlans] = useState(false)
+  const [usage, setUsage] = useState(freeUsage)
   const [tab, setTab] = useState('chat')
   const [focus, setFocus] = useState(null)
   const [voice, setVoice] = useState(false)
@@ -40,6 +43,12 @@ export default function Workspace({ user, onLogin, onLogout }) {
   const error = errors[currentId]
 
   useEffect(() => { wakeTutor() }, [])
+  // Free questions come back on their own at the reset time.
+  useEffect(() => {
+    if (!freeUsedUp(usage)) return
+    const timer = setTimeout(() => setUsage(freeUsage()), Math.min(usage.resetAt - Date.now() + 1000, 2 ** 31 - 1))
+    return () => clearTimeout(timer)
+  }, [usage])
   useEffect(() => { if (dataKey) setSaveFailed(!write(dataKey, JSON.stringify(data))) }, [data, dataKey])
   // Check for missed days when the app opens, when it is looked at again, and every few minutes (e.g. past midnight).
   useEffect(() => {
@@ -85,9 +94,10 @@ export default function Workspace({ user, onLogin, onLogout }) {
     try {
       addMessage(id, { role: 'tutor', text: await sendMessage(id, outgoing(clean, level.label)) })
     } catch (e) {
-      setErrors((all) => ({ ...all, [id]: { message: e.message, text: clean } }))
+      setErrors((all) => ({ ...all, [id]: { message: e.message, text: clean, limited: !!e.limited } }))
     } finally {
       setPending((p) => ({ ...p, [id]: false }))
+      setUsage(freeUsage())
     }
   }
 
@@ -185,7 +195,8 @@ export default function Workspace({ user, onLogin, onLogout }) {
           {error && (
             <div className="error" role="alert">
               <span>{error.message}</span>
-              <button onClick={() => send(error.text, { isRetry: true })}>Try again</button>
+              {error.limited ? <button onClick={() => setShowPlans(true)}>See plans</button>
+                : <button onClick={() => send(error.text, { isRetry: true })}>Try again</button>}
             </div>
           )}
           <div ref={bottom} />
@@ -195,11 +206,17 @@ export default function Workspace({ user, onLogin, onLogout }) {
           <textarea rows="2" value={draft} onChange={(e) => setDraft(e.target.value)} onKeyDown={onKeyDown}
             placeholder="Ask your tutor…" aria-label="Your question" />
           <button type="button" className={voice ? 'mic on' : 'mic'} aria-label="Voice recorder" aria-expanded={voice} title="Voice recorder" onClick={() => setVoice(!voice)}>🎤</button>
-          <button className="primary" disabled={busy || !draft.trim()}>Send</button>
+          <button className="primary" disabled={busy || !draft.trim() || freeUsedUp(usage)}>Send</button>
         </form>
+        <p className="note usage">
+          {freeUsedUp(usage) ? <><strong>Free questions used up.</strong> More at {atTime(usage.resetAt)}. </>
+            : usage ? <>Free plan: {usage.used} of {usage.limit} tutor questions used. </> : <>Free plan. </>}
+          <button type="button" className="link" onClick={() => setShowPlans(true)}>Upgrade</button>
+        </p>
         <p className="note">AI answers can be wrong. Confirm syllabus details with your school.</p>
         </>}
       </main>
+      {showPlans && <PlansDialog usage={usage} onClose={() => setShowPlans(false)} />}
       {showHistory && (
         <HistoryDialog chats={Object.values(data.chats)} currentId={currentId} onClose={() => setShowHistory(false)}
           onOpen={(id) => { setCurrentId(id); setTab('chat'); setShowHistory(false) }} onDelete={deleteChat} />

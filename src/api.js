@@ -1,4 +1,25 @@
+import { newSessionId, read, readJson, write } from './storage.js'
+
 const CHAT_URL = import.meta.env.VITE_CHAT_URL
+const USAGE = 'studymate.usage', VISITOR = 'studymate.visitor'
+
+// One id per browser, so the tutor can count this visitor's free questions.
+function visitorId() {
+  let id = read(VISITOR)
+  if (!id) { id = newSessionId(); write(VISITOR, id) }
+  return id
+}
+// The free plan's count as the tutor last reported it: { used, limit, resetAt, waitHours }, or null before the first answer.
+export function freeUsage() {
+  const u = readJson(USAGE, null)
+  if (!u?.limit) return null
+  return u.resetAt && Date.now() >= u.resetAt ? { ...u, used: 0, resetAt: null } : u
+}
+export const freeUsedUp = (u) => !!u && u.used >= u.limit && u.resetAt > Date.now()
+export function atTime(ms) {
+  const d = new Date(ms), sameDay = d.toDateString() === new Date().toDateString()
+  return `${d.toLocaleTimeString([], { hour: 'numeric', minute: '2-digit' })}${sameDay ? '' : ` on ${d.toLocaleDateString([], { weekday: 'long' })}`}`
+}
 
 function statusMessage(status) {
   if (status >= 500) return `The AI tutor is not available right now (error ${status}). The study planner and voice recorder still work.`
@@ -22,6 +43,12 @@ async function post(body, timeout) {
     const text = await res.text()
     let data
     try { data = JSON.parse(text) } catch { data = undefined }
+    if (typeof data?.usage?.token === 'string') write(USAGE, JSON.stringify(data.usage))
+    if (!res.ok && data?.limited && data.usage?.resetAt) {
+      const e = new Error(`You've used your ${data.usage.limit} free questions. More free questions at ${atTime(data.usage.resetAt)}. Premium, with unlimited questions, is coming soon.`)
+      e.limited = true
+      throw e
+    }
     if (!res.ok) {
       // Our own tutor explains the problem; other services only give a number.
       throw new Error(data?.tutor && typeof data.error === 'string' ? data.error : statusMessage(res.status))
@@ -45,7 +72,8 @@ export function wakeTutor() {
 }
 
 export async function sendMessage(sessionId, chatInput, { timeout = 90000 } = {}) {
-  const data = await post({ action: 'sendMessage', sessionId, chatInput }, timeout)
+  const token = readJson(USAGE, null)?.token
+  const data = await post({ action: 'sendMessage', sessionId, chatInput, visitorId: visitorId(), ...(token ? { usage: token } : {}) }, timeout)
   const item = Array.isArray(data) ? data[0] : data
   const reply = [item?.output, item?.text].find((r) => r != null && r !== '')
   if (reply !== undefined && typeof reply !== 'string') throw new Error('The tutor sent an answer that could not be read. Please try again.')

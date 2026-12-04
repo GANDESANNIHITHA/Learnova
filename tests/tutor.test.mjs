@@ -37,7 +37,7 @@ const msg = (chatInput, sessionId = 's1') => ({ action: 'sendMessage', sessionId
 
 test('answers in the shape the app expects, and keeps the key server-side', () => withTutor({}, async (post) => {
   const r = await post(msg('[Student level: High school (9-12)] What is inertia?'), { Origin: 'https://good.test' })
-  assert.deepEqual([r.status, r.data, r.cors], [200, { output: 'Hello' }, 'https://good.test'])
+  assert.deepEqual([r.status, r.data.output, r.cors], [200, 'Hello', 'https://good.test'])
   assert.equal(seen[0].url, '/v1beta/interactions')
   assert.equal(seen[0].key, 'SECRET-KEY')
   assert.equal(seen[0].body.store, false)
@@ -166,3 +166,62 @@ test('a visitor cannot dodge the limit by faking an address', () => withTutor({ 
   assert.equal((await post(msg('2'), { 'cf-connecting-ip': '203.0.113.5', 'x-forwarded-for': '2.2.2.2' })).status, 429)
   assert.equal((await post(msg('3'), { 'cf-connecting-ip': '203.0.113.6' })).status, 200)
 }))
+
+/* ---- free plan ---- */
+const freeMsg = (chatInput, visitorId, usage) => ({ ...msg(chatInput), visitorId, ...(usage ? { usage } : {}) })
+test('free plan: answers are counted, then the visitor waits, then free questions come back', () => withTutor({ freeQuestions: 3, freeWaitMs: 150 }, async (post) => {
+  let token
+  for (const n of [1, 2, 3]) {
+    const r = await post(freeMsg('q', 'visitor-aaaa', token))
+    assert.deepEqual([r.status, r.data.usage.used, r.data.usage.limit, r.data.usage.waitHours], [200, n, 3, 150 / 3600000])
+    token = r.data.usage.token
+  }
+  const first = (await post(freeMsg('q', 'visitor-aaaa', token))).data.usage
+  assert.ok(first.resetAt > Date.now())
+  const r = await post(freeMsg('q', 'visitor-aaaa', token))
+  assert.equal(r.status, 429)
+  assert.equal(r.data.limited, true)
+  assert.match(r.data.error, /used your 3 free questions.*Premium/)
+  assert.equal(seen.length, 3) // Gemini isn't asked once the free questions are used
+  assert.equal((await post(freeMsg('q', 'visitor-bbbb'))).status, 200) // other visitors are not affected
+  await new Promise((done) => setTimeout(done, 170))
+  const back = await post(freeMsg('q', 'visitor-aaaa', token))
+  assert.deepEqual([back.status, back.data.usage.used, back.data.usage.resetAt], [200, 1, null])
+}))
+test('free plan: the count survives the server restarting or sleeping', async () => {
+  let token
+  await withTutor({ freeQuestions: 2 }, async (post) => {
+    token = (await post(freeMsg('q', 'visitor-cccc'))).data.usage.token
+    token = (await post(freeMsg('q', 'visitor-cccc', token))).data.usage.token
+  })
+  await withTutor({ freeQuestions: 2 }, async (post) => {
+    const r = await post(freeMsg('q', 'visitor-cccc', token))
+    assert.deepEqual([r.status, r.data.limited], [429, true])
+  })
+})
+test("free plan: a changed token, another visitor's token or an old token can't reset the count", () => withTutor({ freeQuestions: 2 }, async (post) => {
+  const t1 = (await post(freeMsg('q', 'visitor-dddd'))).data.usage.token
+  await post(freeMsg('q', 'visitor-dddd', t1))
+  assert.equal((await post(freeMsg('q', 'visitor-dddd', t1))).status, 429) // reusing the older token
+  const [text, sig] = t1.split('.')
+  const forged = Buffer.from(JSON.stringify({ ...JSON.parse(Buffer.from(text, 'base64url')), v: 'visitor-eeee', used: 0 })).toString('base64url')
+  const r = await post(freeMsg('q', 'visitor-eeee', `${forged}.${sig}`))
+  assert.deepEqual([r.status, r.data.usage.used], [200, 1]) // the forged token is ignored, so it counts as a new visitor
+  assert.equal((await post(freeMsg('q', 'visitor-ffff', 'not-a-token'))).status, 200)
+}))
+test('free plan: failed answers are not counted, and without a browser id the address is counted', () => withTutor({ freeQuestions: 1 }, async (post) => {
+  next = { code: 500, body: {} }
+  assert.equal((await post(freeMsg('q', 'visitor-gggg'))).status, 502)
+  next = ok('fine')
+  assert.equal((await post(freeMsg('q', 'visitor-gggg'))).data.usage.used, 1)
+  assert.equal((await post(msg('q'))).status, 200)
+  assert.equal((await post(msg('q'))).status, 429)
+}))
+test('free plan can be switched off, and its settings come from the environment', async () => {
+  await withTutor({ freeQuestions: 0 }, async (post) => {
+    for (let i = 0; i < 5; i++) { const r = await post(msg(String(i))); assert.deepEqual([r.status, 'usage' in r.data], [200, false]) }
+  })
+  const { freePlan } = await import('../server/tutor.mjs')
+  assert.deepEqual(freePlan({ FREE_QUESTIONS: '0', FREE_WAIT_HOURS: '6' }), { freeQuestions: 0, freeWaitMs: 6 * 3600000 })
+  assert.deepEqual(freePlan({ FREE_QUESTIONS: 'lots', FREE_WAIT_HOURS: '' }), { freeQuestions: undefined, freeWaitMs: undefined })
+})

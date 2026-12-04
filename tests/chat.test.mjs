@@ -32,7 +32,9 @@ const ask = (reply, options) => { got = []; respond = reply; return api.sendMess
 /* ---- sending ---- */
 test('1. sends the question the way the tutor expects', async () => {
   assert.equal(await ask(json({ output: 'Hello' })), 'Hello')
-  assert.deepEqual(got[0], { method: 'POST', type: 'application/json', body: { action: 'sendMessage', sessionId: 's1', chatInput: 'What is inertia?' } })
+  const { visitorId, ...rest } = got[0].body
+  assert.deepEqual({ ...got[0], body: rest }, { method: 'POST', type: 'application/json', body: { action: 'sendMessage', sessionId: 's1', chatInput: 'What is inertia?' } })
+  assert.match(visitorId, /^[\w-]{8,80}$/) // lets the tutor count this browser's free questions
 })
 test('2. understands every answer shape', async () => {
   assert.equal(await ask(json([{ output: 'A' }])), 'A')
@@ -173,8 +175,8 @@ test('27. opening the website wakes the hosted tutor, but not the one inside VS 
   assert.deepEqual(got.map((g) => [g.method, g.url]), [['GET', '/health']])
 })
 test('25. the whole chatbot works in VS Code with a key', () => devServer('test-key', async ({ base, chat, asked, said }) => {
-  assert.deepEqual((await chat('[Student level: High school (9-12)] What is inertia?')).data, { output: 'answer 1' })
-  assert.deepEqual((await chat('Give an example')).data, { output: 'answer 2' })
+  assert.equal((await chat('[Student level: High school (9-12)] What is inertia?')).data.output, 'answer 1')
+  assert.equal((await chat('Give an example')).data.output, 'answer 2')
   assert.equal(asked[1].input.length, 3) // remembers the first question and answer
   await chat('timetable: High school, subject: Physics, exam date: 2027-01-20', 'other')
   assert.match(asked[2].system_instruction, /Markdown table/)
@@ -190,3 +192,15 @@ test('26. an empty key says so instead of failing silently', () => devServer('',
   assert.equal(asked.length, 0)
   assert.ok(said.some((m) => /GEMINI_API_KEY is empty/.test(m)))
 }))
+test('28. the app keeps the free count, sends it back, and explains when free questions are used up', async () => {
+  const usage = { token: 'token-1', used: 1, limit: 40, resetAt: null, waitHours: 7 }
+  await ask(json({ output: 'ok', usage }))
+  assert.deepEqual(api.freeUsage(), usage)
+  await ask(json({ output: 'ok' }))
+  assert.equal(got[0].body.usage, 'token-1')
+  const resetAt = Date.now() + 3 * 3600000
+  await assert.rejects(ask(json({ tutor: true, error: 'x', limited: true, usage: { ...usage, token: 'token-2', used: 40, resetAt } }, 429)),
+    (e) => e.limited === true && /used your 40 free questions\. More free questions at .+\. Premium/.test(e.message))
+  assert.equal(api.freeUsedUp(api.freeUsage()), true)
+  assert.equal(api.freeUsedUp({ used: 40, limit: 40, resetAt: Date.now() - 1 }), false)
+})

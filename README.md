@@ -67,3 +67,10 @@ The microphone button beside the question box records voice notes (up to 10 minu
 - **Hosted:** `render.yaml` sets up the website and the tutor on Render; Render asks for `GEMINI_API_KEY` once, when the Blueprint is created. To run the tutor elsewhere use `npm run tutor` (`/chat` and `/health`) and set `VITE_CHAT_URL` to its `/chat` address when building the site.
 - The model is `gemini-3.8-flash` unless `GEMINI_MODEL` is set. If it is overloaded, out of quota or takes over 15 seconds, the backup `gemini-3.5-flash-lite` (`GEMINI_BACKUP_MODEL`) answers instead, and the main model is skipped for 5 minutes (30 after a used-up quota) so later answers stay fast. The website also wakes the sleeping Render tutor as soon as it opens. Google may use free-tier messages to improve its products.
 - Limits: 15 messages a minute per visitor, 400 a day in total, and only the listed websites. Chats are kept in memory for an hour.
+
+## Free plan and Premium
+
+- Each visitor gets **40 AI tutor questions**. When they are used up, more come back **7 hours** after the last one. The planner, Improve low marks, calendar and voice notes stay unlimited.
+- The tutor server enforces it (`server/tutor.mjs`). Change it with `FREE_QUESTIONS` and `FREE_WAIT_HOURS` on Render or in `.env` (`FREE_QUESTIONS=0` turns the limit off). Only answered questions count.
+- The count is kept in a signed token in the browser, so it survives Render's free server sleeping or restarting. Clearing the browser's data starts a new count; stopping that needs real accounts on a server.
+- **Premium** (unlimited questions) shows as "coming soon": no payments are set up, so nothing can be bought yet. Adding them needs a payment provider account (for example Stripe) and real sign-in.
