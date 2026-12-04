@@ -204,3 +204,15 @@ test('28. the app keeps the free count, sends it back, and explains when free qu
   assert.equal(api.freeUsedUp(api.freeUsage()), true)
   assert.equal(api.freeUsedUp({ used: 40, limit: 40, resetAt: Date.now() - 1 }), false)
 })
+test('29. an out-of-syllabus reply is shown as a reminder alert, for every grade', async () => {
+  const { outOfSyllabusReply, studentContext } = await import('../server/syllabus.mjs')
+  for (const label of ['Kindergarten, Elementary (K-5)', 'Grade 6, Middle school (6-8)', 'Grade 12, High school (9-12)', "Associate / Bachelor's", "Master's"]) {
+    const page = html(outOfSyllabusReply(studentContext(`[Student level: ${label}] Tell me about atom bombs`)))
+    assert.match(page, /syllabus-alert/, label)
+    assert.match(page, /Out of syllabus/)
+    assert.match(page, /Reminder: StudyMate only answers questions from your own grade/)
+  }
+  assert.match(html("Sorry, that question is out of your syllabus, so I can't answer it."), /syllabus-alert/) // the AI's own wording
+  assert.doesNotMatch(html('A ratio compares two amounts.'), /syllabus-alert/)
+  assert.doesNotMatch(html('Sorry, that question is out of your syllabus', 'user'), /syllabus-alert/) // a student's own words are never an alert
+})

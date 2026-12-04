@@ -1,7 +1,7 @@
 // Keeps the tutor inside the student's syllabus. Uses the same curriculum as the app (src/curriculum.js).
-import { GRADES, LEVELS, TOPICS, gradeLabel } from '../src/curriculum.js'
+import { GRADES, LEVELS, OUT_OF_SYLLABUS, TOPICS, gradeLabel, isOutOfSyllabus } from '../src/curriculum.js'
 
-export const OUT_OF_SYLLABUS = 'Sorry, that question is out of your syllabus, so I can’t answer it.'
+export { OUT_OF_SYLLABUS, isOutOfSyllabus } // the reply text is shared with the app, which shows it as an alert
 
 // Reads "[Student level: Grade 6, Middle school (6-8)] question" into the student's level, grade and subjects.
 export function studentContext(message) {
@@ -80,4 +80,3 @@ For anything out of syllabus, do not answer and give no hints. Reply with exactl
 ${outOfSyllabusReply(ctx)}`
 }
 
-export const isOutOfSyllabus = (text) => text.trim().startsWith(OUT_OF_SYLLABUS)

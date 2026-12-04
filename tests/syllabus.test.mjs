@@ -97,3 +97,9 @@ test('out-of-syllabus replies are recognised, so they are not counted as free qu
   assert.equal(isOutOfSyllabus(`${OUT_OF_SYLLABUS} I can help with your Grade 6 subjects: Math.`), true)
   assert.equal(isOutOfSyllabus('A ratio compares two amounts.'), false)
 })
+test('the reply is recognised even if the AI changes the apostrophe or adds a symbol, and normal answers are not', () => {
+  for (const t of ["Sorry, that question is out of your syllabus, so I can't answer it.", '⚠️ Sorry, that question is out of your syllabus, so I can’t answer it.', '  sorry that question is out of the syllabus'])
+    assert.equal(isOutOfSyllabus(t), true, t)
+  for (const t of ['Photosynthesis is part of your syllabus.', 'Sorry, let me explain that again.', '', null, undefined])
+    assert.equal(isOutOfSyllabus(t), false, String(t))
+})

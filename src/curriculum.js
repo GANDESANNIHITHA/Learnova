@@ -197,3 +197,9 @@ export function course(levelId, grade) {
   const { subjects, starters } = GRADES[g]
   return { ...level, grade: g, label: `${gradeLabel(g)}, ${level.label}`, subjects: Object.keys(subjects), topics: subjects, starters }
 }
+
+// The tutor's fixed reply to questions outside the student's syllabus (see server/syllabus.mjs).
+// The app shows it as an out-of-syllabus alert, and the tutor does not count it as a free question.
+export const OUT_OF_SYLLABUS = 'Sorry, that question is out of your syllabus, so I can’t answer it.'
+// Allows for small changes the AI may make, such as a straight apostrophe or a leading symbol.
+export const isOutOfSyllabus = (text) => typeof text === 'string' && /^\W*sorry,? that question is out of (your|the) syllabus/i.test(text.trim().replace(/[’‘]/g, "'"))

@@ -2,6 +2,7 @@ import ReactMarkdown from 'react-markdown'
 import remarkGfm from 'remark-gfm'
 import remarkMath from 'remark-math'
 import rehypeKatex from 'rehype-katex'
+import { isOutOfSyllabus } from './curriculum.js'
 
 // Some answers write maths as \(x\) or \[x\]. Turn those into the $$ form the page understands.
 function latexBrackets(text) {
@@ -21,6 +22,16 @@ function protectDollars(text) {
 
 export default function Message({ role, text: saved }) {
   const text = typeof saved === 'string' ? saved : '(This message could not be shown.)'
+  // A question outside the student's syllabus: shown as a reminder, not as an answer.
+  if (role === 'tutor' && isOutOfSyllabus(text)) return (
+    <div className="msg tutor">
+      <div className="bubble syllabus-alert">
+        <p className="alert-title"><span aria-hidden="true">⚠️</span> Out of syllabus</p>
+        <p>{text}</p>
+        <p className="small">Reminder: StudyMate only answers questions from your own grade's subjects and topics.</p>
+      </div>
+    </div>
+  )
   return (
     <div className={`msg ${role}`}>
       <div className="bubble">

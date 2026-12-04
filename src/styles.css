@@ -161,3 +161,7 @@ dialog:has(.plans) { width: min(620px, calc(100vw - 32px)); }
 .signin-card h2 { margin: 0; font-size: 1.3rem; } .signin-card .hint { margin: 0; }
 .signin-card .switch { margin: 0; text-align: center; } .signin-card .switch .link { padding: 0 2px; font-size: inherit; }
 @media (max-width: 720px) { .signin { grid-template-columns: 1fr; gap: 20px; align-content: start; } .signin-intro h1 { font-size: 2rem; } }
+/* Out-of-syllabus reminder */
+.bubble.syllabus-alert { background: #fff4d6; border: 1px solid #f0c75e; border-left: 4px solid #d99a00; color: #4a3600; padding: 4px 16px; }
+.syllabus-alert .alert-title { font-weight: 700; margin-bottom: 4px; color: #6b4c00; }
+.syllabus-alert p { margin: 8px 0; } .syllabus-alert .small { color: #6b5a2e; }
