@@ -1,6 +1,6 @@
 # StudyMate UI
 
-React interface for the studymate n8n chat workflow.
+React interface for StudyMate. The chatbot uses the StudyMate tutor on Render (`server/tutor.mjs`); the n8n workflow still works if `VITE_CHAT_URL` points to it.
 
 ## Run
 
@@ -13,7 +13,7 @@ React interface for the studymate n8n chat workflow.
 
 ## Settings
 
-- `.env` → `VITE_CHAT_URL` is the Chat URL from the "When chat message received" node.
+- `VITE_CHAT_URL` in `.env.example` is the chatbot address used by the live sites: the Render tutor (`https://studymate-ui-tutor.onrender.com/chat`). For n8n, use the Chat URL from the "When chat message received" node.
 - The workflow must stay published with "Make Chat Publicly Available" on.
 - If you restrict "Allowed Origins (CORS)" on that node, add your site's address.
 
