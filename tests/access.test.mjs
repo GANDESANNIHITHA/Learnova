@@ -61,3 +61,11 @@ test('"Remember me" keeps people logged in after the browser is closed; otherwis
   stores.session.clear()
   assert.match(page(), /Log in to StudyMate/)
 })
+
+test('after logging in, students see a reminder to study regularly', async () => {
+  await auth.signUp('student4', 'password123', false)
+  const html = page()
+  assert.match(html, /Study reminder/)
+  assert.match(html, /Study a little every day/)
+  assert.match(html, /Set a daily reminder/)
+})

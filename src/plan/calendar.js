@@ -41,6 +41,25 @@ export function googleLink(plan, s) {
   return `https://calendar.google.com/calendar/render?${q}`
 }
 
+/* ---- the daily study reminder ---- */
+const DAILY_TITLE = 'Study time (StudyMate)'
+const DAILY_TEXT = 'Time to study! Even 20 minutes a day helps you remember more. Open StudyMate to ask the tutor or follow your plan.'
+// A reminder every day at `time`, starting `from`, that rings in the student's own calendar app even when StudyMate is closed.
+export function dailyIcs(time, from, now = new Date()) {
+  const utc = now.toISOString().replace(/[-:]|\.\d+/g, '')
+  return ['BEGIN:VCALENDAR', 'VERSION:2.0', 'PRODID:-//StudyMate//Daily reminder//EN', 'CALSCALE:GREGORIAN', 'METHOD:PUBLISH',
+    'BEGIN:VEVENT', 'UID:daily-study@studymate', `DTSTAMP:${utc}`,
+    `DTSTART:${stamp(from, time)}`, `DTEND:${stamp(from, toTime(Math.min(toMinutes(time) + 20, 24 * 60 - 1)))}`, 'RRULE:FREQ=DAILY',
+    `SUMMARY:${esc(DAILY_TITLE)}`, `DESCRIPTION:${esc(DAILY_TEXT)}`,
+    'BEGIN:VALARM', 'ACTION:DISPLAY', `DESCRIPTION:${esc(DAILY_TITLE)}`, 'TRIGGER:PT0M', 'END:VALARM',
+    'END:VEVENT', 'END:VCALENDAR'].map(fold).join('\r\n') + '\r\n'
+}
+export function googleDailyLink(time, from) {
+  const end = toTime(Math.min(toMinutes(time) + 20, 24 * 60 - 1))
+  const q = new URLSearchParams({ action: 'TEMPLATE', text: DAILY_TITLE, details: DAILY_TEXT, dates: `${stamp(from, time)}/${stamp(from, end)}`, recur: 'RRULE:FREQ=DAILY' })
+  return `https://calendar.google.com/calendar/render?${q}`
+}
+
 /* ---- reading a calendar ---- */
 const TRIP = /\b(trip|travel|flight|vacation|holiday|leave|tour|wedding|visit|out of (town|office)|ooo|hotel|train to|pilgrimage|camp|conference)\b/i
 function moment(value) { // -> { date, min, allDay }

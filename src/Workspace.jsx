@@ -1,5 +1,7 @@
 import { useEffect, useRef, useState } from 'react'
-import { LEVELS, course, gradeLabel } from './curriculum.js'
+import { LEVELS, course, gradeLabel, isOutOfSyllabus } from './curriculum.js'
+import { markActive, reminderDue, studyNudge } from './plan/habits.js'
+import StudyReminder from './StudyReminder.jsx'
 import { atTime, freeUsage, freeUsedUp, sendMessage } from './api.js'
 import { draftAfter, outgoing, withMessage } from './chat.js'
 import { read, write, readJson, newSessionId } from './storage.js'
@@ -18,7 +20,7 @@ export default function Workspace({ user, onLogout }) {
   const dataKey = `studymate.data.${user}`
   const [data, setData] = useState(() => {
     const saved = (dataKey && readJson(dataKey, null)) || {}
-    return { chats: {}, hours: {}, plans: {}, scores: [], ...saved, prefs: { ...DEFAULT_PREFS, ...saved.prefs } }
+    return { chats: {}, hours: {}, plans: {}, scores: [], active: [], ...saved, prefs: { ...DEFAULT_PREFS, ...saved.prefs } }
   })
   const [currentId, setCurrentId] = useState(newSessionId)
   const [levelId, setLevelId] = useState(() => read('studymate.level') || 'high')
@@ -36,6 +38,8 @@ export default function Workspace({ user, onLogout }) {
   const [saveFailed, setSaveFailed] = useState(false)
   const deleted = useRef(new Set())
   const bottom = useRef(null)
+  const latest = useRef(data)
+  latest.current = data
   const level = course(levelId, grade)
   const messages = data.chats[currentId]?.messages ?? []
   const busy = !!pending[currentId]
@@ -75,6 +79,20 @@ export default function Workspace({ user, onLogout }) {
     return () => clearTimeout(timer)
   }, [data.plans, data.prefs.autoReschedule, tick])
   useEffect(() => { bottom.current?.scrollIntoView({ block: 'end' }) }, [messages.length, busy, currentId, tab])
+  // The daily study reminder: while StudyMate is open, a notification at the student's chosen time on days without study.
+  useEffect(() => {
+    const check = () => {
+      const d = latest.current, today = dateKey(), now = new Date().toTimeString().slice(0, 5)
+      if (!reminderDue(d.prefs, d, today, now)) return
+      setPrefs({ lastReminded: today, reminderHidden: '' }) // the reminder also shows again on the chat screen
+      if (typeof Notification !== 'undefined' && Notification.permission === 'granted') {
+        try { new Notification('Time to study - StudyMate', { body: studyNudge(d, today).text, tag: 'studymate-daily' }) } catch { /* some phones only allow notifications from an installed app */ }
+      }
+    }
+    check()
+    const timer = setInterval(check, 30000)
+    return () => clearInterval(timer)
+  }, [])
 
   function addMessage(id, message) {
     if (deleted.current.has(id)) return
@@ -92,7 +110,9 @@ export default function Workspace({ user, onLogout }) {
     const files = attachments.map(({ name, type, size, thumb }) => ({ name, type, size, thumb }))
     if (!isRetry) addMessage(id, { role: 'user', text: clean, ...(files.length ? { files } : {}) })
     try {
-      addMessage(id, { role: 'tutor', text: await sendMessage(id, outgoing(clean, level.label), { attachments }) })
+      const reply = await sendMessage(id, outgoing(clean, level.label), { attachments })
+      addMessage(id, { role: 'tutor', text: reply })
+      if (!isOutOfSyllabus(reply)) studiedToday() // asking the tutor about the syllabus counts as a study day
     } catch (e) {
       setErrors((all) => ({ ...all, [id]: { message: e.message, text: clean, attachments, limited: !!e.limited } }))
     } finally {
@@ -106,6 +126,8 @@ export default function Workspace({ user, onLogout }) {
   const changePlan = (id, fn) => setData((d) => (d.plans[id] ? { ...d, plans: { ...d.plans, [id]: fn(d.plans[id]) } } : d))
   const moved = Object.values(data.plans).filter((p) => p.unseen)
   const update = (change) => setData((d) => ({ ...d, ...change(d) }))
+  const setPrefs = (patch) => setData((d) => ({ ...d, prefs: { ...d.prefs, ...patch } }))
+  const studiedToday = () => setData((d) => ({ ...d, active: markActive(d.active, dateKey()) }))
 
   function deleteChat(id) {
     deleted.current.add(id)
@@ -171,6 +193,7 @@ export default function Workspace({ user, onLogout }) {
         ))}
         {tab === 'plan' && <Planner key={focus?.at ?? 'plans'} focus={focus?.id} level={level} data={data} update={update} onAsk={ask} chatBusy={busy} />}
         {tab === 'chat' && <>
+        <StudyReminder data={data} today={dateKey()} prefs={data.prefs} setPrefs={setPrefs} onPlan={() => setTab('plan')} onStudied={studiedToday} />
         <div className="messages" aria-live="polite">
           {messages.length === 0 && (
             <div className="welcome">
