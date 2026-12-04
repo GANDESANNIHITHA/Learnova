@@ -57,7 +57,7 @@ test('a failed question is not remembered, so Try again works', () => withTutor(
   assert.equal((await post(msg('one'))).status, 502)
   next = ok('fine')
   assert.equal((await post(msg('one'))).data.output, 'fine')
-  assert.equal(seen[1].body.input.length, 1)
+  assert.equal(seen.at(-1).body.input.length, 1)
 }))
 test('explains key, quota, model and empty-answer problems without leaking the key', () => withTutor({}, async (post) => {
   const cases = [[400, 'API key not valid: SECRET-KEY', /key was not accepted/], [403, 'no', /key was not accepted/], [429, 'quota', /quota/], [404, 'model', /not available/], [400, 'other', /did not accept/], [500, 'x', /problem answering/], [503, 'x', /very busy/]]
@@ -96,17 +96,37 @@ test('limits each visitor and the whole day', async () => {
 })
 const models = () => seen.map((s) => s.body.model)
 const down = (code = 503) => ({ code, body: { error: { message: 'high demand' } } })
-test('an overloaded Gemini is tried again, then the backup model answers', () => withTutor({}, async (post) => {
+test('an overloaded Gemini goes straight to the backup model, without waiting to try again', () => withTutor({}, async (post) => {
+  next = (m) => (m === 'gemini-3.8-flash' ? down() : ok('backup'))
+  assert.equal((await post(msg('q'))).data.output, 'backup')
+  assert.deepEqual(models(), ['gemini-3.8-flash', 'gemini-3.5-flash-lite'])
+  seen = []; next = down()
+  const r = await post(msg('q', 's2'))
+  assert.deepEqual([r.status, seen.length], [503, 2])
+  assert.match(r.data.error, /very busy/)
+}))
+test('a busy model rests for a while, so the next answers come from the working one straight away', () => withTutor({ busyRestMs: 80 }, async (post) => {
+  next = (m) => (m === 'gemini-3.8-flash' ? down() : ok('backup'))
+  await post(msg('one'))
+  seen = []; next = ok('fast')
+  assert.equal((await post(msg('two', 's2'))).data.output, 'fast')
+  assert.deepEqual(models(), ['gemini-3.5-flash-lite'])
+  await new Promise((r) => setTimeout(r, 100))
+  seen = []
+  await post(msg('three', 's3'))
+  assert.deepEqual(models(), ['gemini-3.8-flash'])
+}))
+test('a resting model is still asked when the working one fails too', () => withTutor({}, async (post) => {
+  next = (m) => (m === 'gemini-3.8-flash' ? down() : ok('backup'))
+  await post(msg('one'))
+  seen = []; next = (m) => (m === 'gemini-3.8-flash' ? ok('main is back') : down())
+  assert.equal((await post(msg('two', 's2'))).data.output, 'main is back')
+  assert.deepEqual(models(), ['gemini-3.5-flash-lite', 'gemini-3.8-flash'])
+}))
+test('with only one model an overloaded Gemini is tried once more', () => withTutor({ backupModel: '' }, async (post) => {
   next = (m, n) => (n === 1 ? down() : ok('second try'))
   assert.equal((await post(msg('q'))).data.output, 'second try')
   assert.deepEqual(models(), ['gemini-3.8-flash', 'gemini-3.8-flash'])
-  seen = []; next = (m) => (m === 'gemini-3.8-flash' ? down() : ok('backup'))
-  assert.equal((await post(msg('q', 's2'))).data.output, 'backup')
-  assert.deepEqual(models(), ['gemini-3.8-flash', 'gemini-3.8-flash', 'gemini-3.5-flash-lite'])
-  seen = []; next = down()
-  const r = await post(msg('q', 's3'))
-  assert.deepEqual([r.status, seen.length], [503, 3])
-  assert.match(r.data.error, /very busy/)
 }))
 test('a hanging model is not waited for twice', () => withTutor({ attemptMs: 100 }, async (post) => {
   next = (m) => (m === 'gemini-3.8-flash' ? { hang: true } : ok('backup'))
@@ -122,7 +142,7 @@ test('a used-up quota goes straight to the backup model', () => withTutor({}, as
   assert.deepEqual(models(), ['gemini-3.8-flash', 'gemini-3.5-flash-lite'])
   seen = []; next = down(429)
   const r = await post(msg('q', 's2'))
-  assert.deepEqual([r.status, models()], [503, ['gemini-3.8-flash', 'gemini-3.5-flash-lite']])
+  assert.deepEqual([r.status, models()], [503, ['gemini-3.5-flash-lite', 'gemini-3.8-flash']]) // the used-up model now rests, so it is asked last
   assert.match(r.data.error, /quota/)
 }))
 test('a used-up quota is not asked again when there is no backup model', () => withTutor({ backupModel: '' }, async (post) => {
@@ -130,7 +150,7 @@ test('a used-up quota is not asked again when there is no backup model', () => w
   assert.match((await post(msg('q'))).data.error, /quota/)
   assert.equal(seen.length, 1)
 }))
-test('a conversation continues when the model changes, without the other model’s private steps', () => withTutor({}, async (post) => {
+test('a conversation continues when the model changes, without the other model’s private steps', () => withTutor({ busyRestMs: 0 }, async (post) => {
   next = (m) => (m === 'gemini-3.8-flash' ? down() : ok('from backup'))
   await post(msg('one'))
   seen = []; next = ok('from main')

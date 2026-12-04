@@ -22,7 +22,7 @@ export function replyText(data) {
 
 export function createTutor({
   apiKey = '', model = 'gemini-3.8-flash', backupModel = 'gemini-3.5-flash-lite', baseUrl = 'https://generativelanguage.googleapis.com', allowOrigin = () => false,
-  perMinute = 15, perDay = 400, trustProxy = false, timeoutMs = 75000, attemptMs = 35000, retryMs = 1000, log = console,
+  perMinute = 15, perDay = 400, trustProxy = false, timeoutMs = 75000, attemptMs = 15000, retryMs = 1000, busyRestMs = 5 * 60000, quotaRestMs = 30 * 60000, log = console,
 } = {}) {
   const sessions = new Map(), visitors = new Map()
   let day = '', used = 0
@@ -48,23 +48,24 @@ export function createTutor({
   // A model's private steps are only sent back to the same model; another model gets the visible answers.
   const inputFor = (turns, question, name) => [...turns.flatMap((t) => [t.question, ...(t.model === name ? t.steps : t.steps.filter((s) => s.type === 'model_output'))]), question]
 
-  // When Gemini is overloaded: try again once, then use the backup model. Each model has its own quota, so a used-up one goes straight to the backup.
+  // A model that was just busy, slow or out of quota rests for a while: until then it is asked last, so it doesn't slow every answer.
+  const resting = new Map()
+  // When a model is overloaded the other one answers at once. With only one model, an overloaded one is tried once more.
   async function askGemini(past, question, isTimetable) {
-    const names = [model, model, ...(backupModel && backupModel !== model ? [backupModel] : [])]
-    const end = Date.now() + timeoutMs
-    let skip = ''
+    const now = Date.now(), all = [model, ...(backupModel && backupModel !== model ? [backupModel] : [])]
+    const tired = (n) => resting.get(n) > now
+    const names = all.length > 1 ? [...all.filter((n) => !tired(n)), ...all.filter(tired)] : [model, model]
+    const end = now + timeoutMs
     for (let i = 0; ; i++) {
-      const name = names[i], last = i === names.length - 1
-      if (name === skip && !last) continue
-      const left = end - Date.now()
+      const name = names[i], last = i === names.length - 1, again = names[i + 1] === name
       try {
-        const data = await askModel(name, inputFor(past, question, name), isTimetable, Math.max(1, last ? left : Math.min(left, attemptMs)))
+        const data = await askModel(name, inputFor(past, question, name), isTimetable, Math.max(1, last ? end - Date.now() : Math.min(end - Date.now(), attemptMs)))
+        resting.delete(name)
         return { data, name }
       } catch (e) {
-        if (!e.busy || last || end - Date.now() < retryMs) throw e
-        if (e.quota && !names.slice(i + 1).some((n) => n !== name)) throw e
-        if (e.status === 504 || e.quota) skip = name // a model that hangs or has no quota left isn't worth asking twice
-        if (names[i + 1] === name && skip !== name) await new Promise((r) => setTimeout(r, retryMs))
+        if (e.busy) resting.set(name, Date.now() + (e.quota ? quotaRestMs : busyRestMs))
+        if (!e.busy || last || end - Date.now() < retryMs || (again && (e.quota || e.status === 504))) throw e
+        if (again) await new Promise((r) => setTimeout(r, retryMs))
       }
     }
   }

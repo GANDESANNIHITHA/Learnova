@@ -37,6 +37,13 @@ async function post(body, timeout) {
   }
 }
 
+// The free Render tutor sleeps when nobody uses it. Waking it when the page opens means it is ready by the first question.
+export function wakeTutor() {
+  if (!/^https?:\/\/.+\/chat$/.test(CHAT_URL ?? '')) return false
+  fetch(CHAT_URL.replace(/\/chat$/, '/health'), { mode: 'no-cors', cache: 'no-store' }).catch(() => {})
+  return true
+}
+
 export async function sendMessage(sessionId, chatInput, { timeout = 90000 } = {}) {
   const data = await post({ action: 'sendMessage', sessionId, chatInput }, timeout)
   const item = Array.isArray(data) ? data[0] : data

@@ -17,7 +17,7 @@ before(async () => {
   http = createHttp((req, res) => {
     let body = ''
     req.on('data', (c) => { body += c })
-    req.on('end', () => { got.push({ method: req.method, type: req.headers['content-type'], body: JSON.parse(body) }); respond(res) })
+    req.on('end', () => { got.push({ method: req.method, ...(req.method === 'GET' ? { url: req.url } : {}), type: req.headers['content-type'], body: body ? JSON.parse(body) : null }); respond(res) })
   })
   await new Promise((r) => http.listen(0, '127.0.0.1', r))
   process.env.VITE_CHAT_URL = `http://127.0.0.1:${http.address().port}/chat`
@@ -166,6 +166,12 @@ async function devServer(key, work) {
     for (const k of ['GEMINI_API_KEY', 'GEMINI_BASE_URL']) { if (k in saved) process.env[k] = saved[k]; else delete process.env[k] }
   }
 }
+test('27. opening the website wakes the hosted tutor, but not the one inside VS Code', async () => {
+  got = []; respond = json({ ok: true })
+  assert.equal(api.wakeTutor(), true)
+  for (let i = 0; i < 50 && !got.length; i++) await new Promise((r) => setTimeout(r, 20))
+  assert.deepEqual(got.map((g) => [g.method, g.url]), [['GET', '/health']])
+})
 test('25. the whole chatbot works in VS Code with a key', () => devServer('test-key', async ({ base, chat, asked, said }) => {
   assert.deepEqual((await chat('[Student level: High school (9-12)] What is inertia?')).data, { output: 'answer 1' })
   assert.deepEqual((await chat('Give an example')).data, { output: 'answer 2' })

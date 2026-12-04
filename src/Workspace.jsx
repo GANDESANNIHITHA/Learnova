@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from 'react'
 import { LEVELS, course, gradeLabel } from './curriculum.js'
-import { sendMessage } from './api.js'
+import { sendMessage, wakeTutor } from './api.js'
 import { draftAfter, outgoing, withMessage } from './chat.js'
 import { read, write, readJson, newSessionId } from './storage.js'
 import Header from './Header.jsx'
@@ -39,6 +39,7 @@ export default function Workspace({ user, onLogin, onLogout }) {
   const busy = !!pending[currentId]
   const error = errors[currentId]
 
+  useEffect(() => { wakeTutor() }, [])
   useEffect(() => { if (dataKey) setSaveFailed(!write(dataKey, JSON.stringify(data))) }, [data, dataKey])
   // Check for missed days when the app opens, when it is looked at again, and every few minutes (e.g. past midnight).
   useEffect(() => {
