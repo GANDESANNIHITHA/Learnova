@@ -74,3 +74,10 @@ The microphone button beside the question box records voice notes (up to 10 minu
 - The tutor server enforces it (`server/tutor.mjs`). Change it with `FREE_QUESTIONS` and `FREE_WAIT_HOURS` on Render or in `.env` (`FREE_QUESTIONS=0` turns the limit off). Only answered questions count.
 - The count is kept in a signed token in the browser, so it survives Render's free server sleeping or restarting. Clearing the browser's data starts a new count; stopping that needs real accounts on a server.
 - **Premium** (unlimited questions) shows as "coming soon": no payments are set up, so nothing can be bought yet. Adding them needs a payment provider account (for example Stripe) and real sign-in.
+
+## Staying inside the syllabus
+
+- The tutor answers only questions from the student's own grade and subjects (`server/syllabus.mjs`, using `src/curriculum.js`). Anything else gets: "Sorry, that question is out of your syllabus, so I can't answer it. I can help with your Grade 6 subjects: …".
+- Refused at once, without asking Gemini, at every level: how to make weapons, explosives or drugs; news and current politics (wars going on now, new or proposed bills and laws, elections); medical help (with a pointer to a parent, school nurse or doctor); and trip, journey or travel planning. K-8 students are also refused questions about bombs, missiles or terrorism.
+- Everything else is judged by Gemini with the student's syllabus in its instructions, so a Grade 11 US History question about the atomic bomb in World War II is still answered. AI judgement can occasionally be wrong either way.
+- Out-of-syllabus replies don't use up free questions.

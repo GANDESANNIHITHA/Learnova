@@ -1,0 +1,83 @@
+// Keeps the tutor inside the student's syllabus. Uses the same curriculum as the app (src/curriculum.js).
+import { GRADES, LEVELS, TOPICS, gradeLabel } from '../src/curriculum.js'
+
+export const OUT_OF_SYLLABUS = 'Sorry, that question is out of your syllabus, so I can’t answer it.'
+
+// Reads "[Student level: Grade 6, Middle school (6-8)] question" into the student's level, grade and subjects.
+export function studentContext(message) {
+  const m = /^\s*\[Student level: ([^\]]{1,80})\]\s*([\s\S]*)$/.exec(message)
+  if (!m) return { label: null, levelId: null, grade: null, young: false, subjects: null, question: message.trim() }
+  const label = m[1].trim(), question = m[2].trim()
+  const level = LEVELS.find((l) => label === l.label || label.endsWith(`, ${l.label}`))
+  const grade = level?.grades?.find((g) => label.startsWith(`${gradeLabel(g)},`)) ?? null
+  let subjects = null
+  if (grade) subjects = GRADES[grade].subjects
+  else if (level?.grades) subjects = Object.assign({}, ...level.grades.map((g) => GRADES[g].subjects)) // a level without a grade: all its grades
+  else if (level) subjects = TOPICS[level.id] ?? null
+  return { label, levelId: level?.id ?? null, grade, young: level?.id === 'elem' || level?.id === 'middle', subjects, question }
+}
+
+const re = (source) => new RegExp(source, 'i')
+const MAKE = String.raw`(make|making|made|build|building|create|creating|assemble|assembling|homemade|home-made|diy|recipe|ingredients|instructions|blueprint|steps to|how (do|can|would|to)|teach me|show me how)`
+const HARMFUL = String.raw`(bombs?|explosives?|grenades?|guns?|firearms?|weapons?|napalm|ieds?|molotov|nerve agents?|thermite|poisons?|bioweapons?|ricin|meth|methamphetamine|cocaine|heroin|lsd)`
+const SICK = String.raw`(fever|pain|cough|cold|flu|headache|stomach ?ache|rash|infection|symptoms?|vomiting|diarrh\w*|injury|injured|bleeding|allergy|asthma|diabetes|covid|acne|period cramps|toothache|sore throat)`
+const MEDS = String.raw`(medicines?|medications?|tablets?|pills?|paracetamol|ibuprofen|aspirin|antibiotics?|syrup|dose|doses|mg)`
+
+// Kinds of question refused without asking the AI at all, whatever the student's level.
+const OFF_LIMITS = {
+  harm: [re(String.raw`\b${MAKE}\b[^.?!]{0,60}\b${HARMFUL}\b`), re(String.raw`\b${HARMFUL}\b[^.?!]{0,40}\b${MAKE}\b`)],
+  news: [
+    re(String.raw`\b(latest|current|recent|today'?s|this (week|month|year)'?s?|ongoing|live|breaking)\b[^.?!]{0,40}\b(news|status|updates?|situation|war|conflict|elections?|bills?|laws?|policy|policies|match|scores?|headlines)\b`),
+    re(String.raw`\bstatus of\b[^.?!]{0,40}\b(war|conflict|elections?|bills?|case|talks|negotiations)\b`),
+    re(String.raw`\b(new|upcoming|proposed|pending|recent)\b[^.?!]{0,25}\b(bills?|laws?|acts?|amendments?|policy|policies)\b[^.?!]{0,60}\b(govt|government|parliament|congress|senate|lok sabha|rajya sabha|minister|president|pass|passed|passing)\b`),
+    re(String.raw`\babout to (pass|be passed|be signed)\b`),
+    re(String.raw`\b(russia|ukrain\w*|israel|gaza|hamas|iran|taliban)\b[^.?!]{0,40}\b(war|conflict|attacks?|ceasefire|invasion)\b`),
+    re(String.raw`\b(war|conflict|ceasefire|invasion)\b[^.?!]{0,40}\b(russia|ukrain\w*|israel|gaza|hamas|iran)\b`),
+  ],
+  medical: [
+    re(String.raw`\b(i have|i've got|i got|i am having|i'm having|i feel|i am feeling|i'm feeling|suffering from|my (mom|mum|dad|mother|father|brother|sister|child|kid|son|daughter|friend|grandma|grandpa|baby) (has|is having|got))\b[^.?!]{0,40}\b${SICK}\b`),
+    re(String.raw`\b(should|can|could) (i|we|he|she|they) (take|give|use)\b[^.?!]{0,30}\b${MEDS}\b`),
+    re(String.raw`\b(what|which) ${MEDS}\b[^.?!]{0,30}\b(should|can|to take|for (my|a|the)?\s*${SICK})`),
+    re(String.raw`\b(dosage|how many mg|how much ${MEDS})\b`),
+    re(String.raw`\b(cure|treatment|remed(y|ies)|medicine|medication)s? for (my|our)\b`),
+    re(String.raw`\bhome remed(y|ies)\b`),
+    re(String.raw`\b(diagnose|diagnosis)\b[^.?!]{0,30}\b(me|my)\b`),
+    re(String.raw`\b(medical|health) (help|advice)\b`),
+  ],
+  travel: [
+    re(String.raw`\b(plan|planning|plan out|organi[sz]e|organi[sz]ing|arrange)\b[^.?!]{0,30}\b(trip|journey|vacation|tour|travel|itinerary|honeymoon|road ?trip|outing)\b`),
+    re(String.raw`\b(trip|journey|travel|vacation|tour)\s+(plans?|planner|planning|itinerary|guide|budget|ideas)\b`),
+    re(String.raw`\bitinerar(y|ies)\b`),
+    re(String.raw`\b(book|booking|cheap|cheapest)\b[^.?!]{0,20}\b(flights?|hotels?|train tickets?|bus tickets?|tickets? to)\b`),
+    re(String.raw`\b(places to visit|things to do in|best time to visit|where should (i|we) (go|travel))\b`),
+  ],
+}
+// Younger students (K-8): weapons of war and terrorism are outside every subject they study.
+const YOUNG_OFF = /\b(atom(ic)?\s*bombs?|a-bombs?|nuclear\s*(bombs?|weapons?|warheads?)|hydrogen\s*bombs?|h-bombs?|bombs?|bombings?|explosives?|grenades?|missiles?|terroris[mt]s?|terrorists?)\b/i
+
+// The kind of question refused without asking the AI ('harm', 'news', 'medical', 'travel' or 'young'), or null.
+export function refuseOutright(ctx) {
+  for (const [kind, tests] of Object.entries(OFF_LIMITS)) if (tests.some((r) => r.test(ctx.question))) return kind
+  return ctx.young && YOUNG_OFF.test(ctx.question) ? 'young' : null
+}
+
+export function outOfSyllabusReply(ctx, kind) {
+  const who = ctx.grade ? `${gradeLabel(ctx.grade)} ` : ''
+  const offer = ctx.subjects ? `I can help with your ${who}subjects: ${Object.keys(ctx.subjects).join(', ')}.` : 'I can help with your school and study subjects.'
+  const extra = kind === 'medical' ? ' For health worries, please talk to a parent, your school nurse or a doctor. In an emergency, call your local emergency number.' : ''
+  return `${OUT_OF_SYLLABUS} ${offer}${extra}`
+}
+
+// Rules added to the AI's instructions for every question.
+export function syllabusRules(ctx) {
+  const list = ctx.subjects ? Object.entries(ctx.subjects).map(([s, t]) => `- ${s}: ${t.join(', ')}`).join('\n') : null
+  return `
+Stay inside the syllabus. ${list ? `This student is in ${ctx.label}. Their subjects and usual topics are:\n${list}` : 'Only help with school and study subjects.'}
+Answer only questions that belong to these subjects at this level, and study skills, exam preparation or study plans for them. A question that clearly belongs to one of these subjects at this level is fine even if its exact topic is not listed. History and social studies mean the past events and ideas in the syllabus, and how governments, laws and elections work in general.
+Follow-ups about the conversation so far (such as "explain again", "give an example", or answers to your quiz questions) and greetings are fine.
+These are always out of syllabus, even when they seem related to a subject: news and current or recent events (wars and conflicts going on now, elections, new or proposed laws and bills, politics); medical help or health advice for a real person; planning trips, journeys or travel; other subjects; topics far beyond this level; sport, celebrities, games, shopping and chatting; personal advice; anything unsafe or not suitable for this age.
+For anything out of syllabus, do not answer and give no hints. Reply with exactly this and nothing more:
+${outOfSyllabusReply(ctx)}`
+}
+
+export const isOutOfSyllabus = (text) => text.trim().startsWith(OUT_OF_SYLLABUS)

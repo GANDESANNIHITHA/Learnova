@@ -140,7 +140,7 @@ export const GRADES = {
       'English 10': ['World literature', 'Literary analysis', 'Rhetoric', 'Research papers', 'Grammar'],
       Geometry: ['Lines and angles', 'Triangles and congruence', 'Similarity', 'Circles', 'Area and volume', 'Proofs'],
       Chemistry: ['Atomic structure', 'Bonding', 'Reactions', 'Stoichiometry', 'Acids and bases'],
-      'World History II': ['Industrial Revolution', 'Imperialism', 'World wars', 'Cold War', 'Global issues today'],
+      'World History II': ['Industrial Revolution', 'Imperialism', 'World wars', 'Cold War', 'Globalization'],
       'Computer Science': ['Object-oriented programming', 'Data structures', 'Web basics', 'AP CS Principles topics'],
       'Health and PE': ['Wellness', 'Fitness', 'Healthy relationships', 'Decision making'],
       'World Language II': ['Past tenses', 'Travel and directions', 'Reading short texts', 'Conversation'],

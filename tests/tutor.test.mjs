@@ -225,3 +225,25 @@ test('free plan can be switched off, and its settings come from the environment'
   assert.deepEqual(freePlan({ FREE_QUESTIONS: '0', FREE_WAIT_HOURS: '6' }), { freeQuestions: 0, freeWaitMs: 6 * 3600000 })
   assert.deepEqual(freePlan({ FREE_QUESTIONS: 'lots', FREE_WAIT_HOURS: '' }), { freeQuestions: undefined, freeWaitMs: undefined })
 })
+
+/* ---- syllabus ---- */
+test('a question outside the syllabus is refused without asking Gemini, and is not counted', () => withTutor({ freeQuestions: 5 }, async (post) => {
+  const r = await post({ ...msg('[Student level: Grade 6, Middle school (6-8)] What is an atom bomb?'), visitorId: 'visitor-syl1' })
+  assert.match(r.data.output, /^Sorry, that question is out of your syllabus.*Grade 6 subjects/)
+  assert.equal(seen.length, 0)
+  assert.equal(r.data.usage.used, 0)
+}))
+test("every question carries the student's syllabus rules to Gemini", () => withTutor({}, async (post) => {
+  await post(msg('[Student level: Grade 6, Middle school (6-8)] Explain ratios'))
+  assert.match(seen[0].body.system_instruction, /This student is in Grade 6, Middle school \(6-8\)[\s\S]*- Earth Science: /)
+  assert.match(seen[0].body.system_instruction, /Reply with exactly this and nothing more:\nSorry, that question is out of your syllabus/)
+}))
+test("Gemini's out-of-syllabus replies are passed on but not counted; timetables skip the syllabus check", () => withTutor({ freeQuestions: 5 }, async (post) => {
+  next = ok('Sorry, that question is out of your syllabus, so I can’t answer it. I can help with your Grade 6 subjects: Math.')
+  const r = await post({ ...msg('[Student level: Grade 6, Middle school (6-8)] Who won the World Cup?'), visitorId: 'visitor-syl2' })
+  assert.equal(r.data.usage.used, 0)
+  next = ok('| Date | Time needed |')
+  const t = await post({ ...msg('timetable: Grade 6, Middle school (6-8), subject: Math, exam date: 2027-01-10, topics: Ratios'), visitorId: 'visitor-syl2', usage: r.data.usage.token })
+  assert.equal(t.data.usage.used, 1)
+  assert.doesNotMatch(seen.at(-1).body.system_instruction, /Stay inside the syllabus/)
+}))

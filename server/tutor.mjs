@@ -1,19 +1,20 @@
 // The AI tutor: takes the same message the app has always sent and answers with Gemini.
 // Used inside `npm run dev` (see vite.config.js) and by server/index.mjs. The API key never reaches the browser.
 import { createHmac, timingSafeEqual } from 'node:crypto'
+import { isOutOfSyllabus, outOfSyllabusReply, refuseOutright, studentContext, syllabusRules } from './syllabus.mjs'
 
 const PATH = '/v1beta/interactions'
 const MAX_BODY = 16 * 1024, MAX_INPUT = 6000, MAX_TURNS = 8, SESSION_MS = 60 * 60 * 1000, MAX_SESSIONS = 500
 
-function instructions(isTimetable) {
+function instructions(isTimetable, ctx) {
   const base = `You are StudyMate, a patient tutor for students from kindergarten to master's level. Today is ${new Date().toDateString()}.
 Each message may start with the student's level in brackets: match your words and depth to it, but never repeat the bracket in your answer.
 Explain step by step with a short example, then ask one quick question to check understanding. Guide students through graded work instead of only giving answers.
 Use Markdown. Write maths in LaTeX between $ signs. If you are unsure, say so, and tell students to confirm syllabus details with their school.
-Keep everything safe and suitable for children. Politely decline topics unrelated to learning.`
+Keep everything safe and suitable for children.`
   return isTimetable ? `${base}
 This message asks for a study timetable. Reply with a Markdown table with the columns Date, Time needed, Topic and What to do.
-Use only the dates given and never exceed the hours given for a date. Give hard topics more time, and finish with revision and a practice test. Do not invent dates.` : base
+Use only the dates given and never exceed the hours given for a date. Give hard topics more time, and finish with revision and a practice test. Do not invent dates.` : base + syllabusRules(ctx)
 }
 class TutorError extends Error { constructor(status, message, extra) { super(message); this.status = status; this.extra = extra } }
 
@@ -88,7 +89,7 @@ export function createTutor({
   // A model that was just busy, slow or out of quota rests for a while: until then it is asked last, so it doesn't slow every answer.
   const resting = new Map()
   // When a model is overloaded the other one answers at once. With only one model, an overloaded one is tried once more.
-  async function askGemini(past, question, isTimetable) {
+  async function askGemini(past, question, isTimetable, ctx) {
     const now = Date.now(), all = [model, ...(backupModel && backupModel !== model ? [backupModel] : [])]
     const tired = (n) => resting.get(n) > now
     const names = all.length > 1 ? [...all.filter((n) => !tired(n)), ...all.filter(tired)] : [model, model]
@@ -96,7 +97,7 @@ export function createTutor({
     for (let i = 0; ; i++) {
       const name = names[i], last = i === names.length - 1, again = names[i + 1] === name
       try {
-        const data = await askModel(name, inputFor(past, question, name), isTimetable, Math.max(1, last ? end - Date.now() : Math.min(end - Date.now(), attemptMs)))
+        const data = await askModel(name, inputFor(past, question, name), isTimetable, ctx, Math.max(1, last ? end - Date.now() : Math.min(end - Date.now(), attemptMs)))
         resting.delete(name)
         return { data, name }
       } catch (e) {
@@ -107,13 +108,13 @@ export function createTutor({
     }
   }
   const busy = (e) => Object.assign(e, { busy: true })
-  async function askModel(model, input, isTimetable, ms) {
+  async function askModel(model, input, isTimetable, ctx, ms) {
     let res
     try {
       res = await fetch(baseUrl + PATH, {
         method: 'POST', signal: AbortSignal.timeout(ms),
         headers: { 'Content-Type': 'application/json', 'x-goog-api-key': apiKey, 'Api-Revision': '2026-05-20' },
-        body: JSON.stringify({ model, input, store: false, system_instruction: instructions(isTimetable), generation_config: { max_output_tokens: 8192, thinking_level: 'low' } }),
+        body: JSON.stringify({ model, input, store: false, system_instruction: instructions(isTimetable, ctx), generation_config: { max_output_tokens: 8192, thinking_level: 'low' } }),
       })
     } catch (e) {
       log.error(`[tutor] ${model} could not be reached: ${e.name}`)
@@ -149,10 +150,14 @@ export function createTutor({
       const hours = Math.max(1, Math.ceil((free.resetAt - now) / 3600000))
       throw new TutorError(429, `You have used your ${freeQuestions} free questions. More free questions in about ${hours} hour${hours > 1 ? 's' : ''}. Premium, with unlimited questions, is coming soon.`, { limited: true, usage: saveUsage(visitor, free) })
     }
+    // Questions outside the syllabus that are refused without asking Gemini: not counted, and not remembered.
+    const ctx = studentContext(chatInput), isTimetable = /^\s*timetable:/i.test(chatInput)
+    const refused = !isTimetable && refuseOutright(ctx)
+    if (refused) return { output: outOfSyllabusReply(ctx, refused), ...(free ? { usage: saveUsage(visitor, free) } : {}) }
     limit(ip)
     const past = history(sessionId)
     const question = { type: 'user_input', content: [{ type: 'text', text: chatInput }] }
-    const { data, name } = await askGemini(past, question, /^\s*timetable:/i.test(chatInput))
+    const { data, name } = await askGemini(past, question, isTimetable, ctx)
     const text = replyText(data)
     if (!text) {
       log.error(`[tutor] Gemini gave no text (status ${data?.status})`)
@@ -162,7 +167,7 @@ export function createTutor({
     remember(sessionId, [...past, { model: name, question, steps: data.steps }])
     const output = data.status === 'incomplete' ? `${text}\n\n*(The answer was cut short. Ask me to continue.)*` : text
     if (!free) return { output }
-    free.used++ // only answered questions are counted
+    if (!isOutOfSyllabus(output)) free.used++ // only answered questions are counted
     if (free.used >= freeQuestions) free.resetAt = Date.now() + freeWaitMs
     return { output, usage: saveUsage(visitor, free) }
   }
