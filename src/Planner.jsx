@@ -3,7 +3,6 @@ import { dateKey, newSessionId } from './storage.js'
 import { addDays, duration, pretty } from './plan/dates.js'
 import { createPlan, earliestStart, LEADS, leadStart, MAX_DAYS, neededMinutes, recommendStart, studyDays, weighTopics } from './plan/engine.js'
 import { nowMinutes, revision, surroundings, undo } from './plan/reschedule.js'
-import { TOPICS } from './curriculum.js'
 import { ScoresPanel, TripsPanel, HolidaysPanel, DAYS } from './PlannerPanels.jsx'
 import PlanView from './PlanView.jsx'
 
@@ -52,7 +51,7 @@ export default function Planner({ level, data, update, user, onLogin, onAsk, foc
 
   function changeSubject(e) {
     const subject = e.target.value
-    const list = TOPICS[level.id]?.[subject]
+    const list = level.topics?.[subject]
     // Fill in usual topics, but never replace ones the student typed.
     const topics = !form.topics.trim() || form.topics === suggested ? (list ? list.join(', ') : '') : form.topics
     if (list) setSuggested(topics)

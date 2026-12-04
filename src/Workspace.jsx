@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from 'react'
-import { LEVELS } from './curriculum.js'
+import { LEVELS, course, gradeLabel } from './curriculum.js'
 import { sendMessage } from './api.js'
 import { draftAfter, outgoing, withMessage } from './chat.js'
 import { read, write, readJson, newSessionId } from './storage.js'
@@ -21,6 +21,7 @@ export default function Workspace({ user, onLogin, onLogout }) {
   })
   const [currentId, setCurrentId] = useState(newSessionId)
   const [levelId, setLevelId] = useState(() => read('studymate.level') || 'high')
+  const [grade, setGrade] = useState(() => read('studymate.grade'))
   const [draft, setDraft] = useState('')
   const [pending, setPending] = useState({})
   const [errors, setErrors] = useState({})
@@ -33,7 +34,7 @@ export default function Workspace({ user, onLogin, onLogout }) {
   const [saveFailed, setSaveFailed] = useState(false)
   const deleted = useRef(new Set())
   const bottom = useRef(null)
-  const level = LEVELS.find((l) => l.id === levelId) || LEVELS[2]
+  const level = course(levelId, grade)
   const messages = data.chats[currentId]?.messages ?? []
   const busy = !!pending[currentId]
   const error = errors[currentId]
@@ -105,7 +106,9 @@ export default function Workspace({ user, onLogin, onLogout }) {
     setData((d) => { const hours = { ...d.hours }; if (entry) hours[date] = entry; else delete hours[date]; return { ...d, hours } })
   }
 
-  function changeLevel(id) { setLevelId(id); write('studymate.level', id) }
+  // A new level starts at its first grade.
+  function changeLevel(id) { const g = course(id).grade ?? ''; setLevelId(id); setGrade(g); write('studymate.level', id); write('studymate.grade', g) }
+  function changeGrade(g) { setGrade(g); write('studymate.grade', g) }
 
   function onKeyDown(e) {
     if (e.key === 'Enter' && !e.shiftKey && !e.nativeEvent.isComposing) { e.preventDefault(); send(draft) }
@@ -122,6 +125,14 @@ export default function Workspace({ user, onLogin, onLogout }) {
               {LEVELS.map((l) => <option key={l.id} value={l.id}>{l.label}</option>)}
             </select>
           </label>
+          {level.grades && (
+            <label>Grade
+              <select value={level.grade} onChange={(e) => changeGrade(e.target.value)}>
+                {level.grades.map((g) => <option key={g} value={g}>{gradeLabel(g)}</option>)}
+              </select>
+            </label>
+          )}
+          <p className="hint small">{level.grades ? `${gradeLabel(level.grade)} subjects (US curriculum). Tap one to see its syllabus.` : 'Tap a subject to see its syllabus.'}</p>
           <div className="chips">
             {level.subjects.map((s) => (
               <button key={s} disabled={busy} onClick={() => ask(`Show me the ${s} syllabus`)}>{s}</button>
