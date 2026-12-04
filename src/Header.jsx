@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from 'react'
 
-export default function Header({ user, onNewChat, onLogin, onLogout, onHistory }) {
+export default function Header({ user, onNewChat, onLogout, onHistory }) {
   const [open, setOpen] = useState(false)
   const menu = useRef(null)
 
@@ -20,16 +20,14 @@ export default function Header({ user, onNewChat, onLogin, onLogout, onHistory }
     <header>
       <div><h1>StudyMate</h1><p>Your tutor from kindergarten to master's</p></div>
       <div className="top-right">
-        {user ? <span className="who">Hi, <strong>{user}</strong></span>
-          : <button className="primary" onClick={onLogin}>Log in</button>}
+        <span className="who">Hi, <strong>{user}</strong></span>
         <div className="menu" ref={menu}>
           <button className="dots" aria-label="More options" aria-expanded={open} onClick={() => setOpen(!open)}>⋮</button>
           {open && (
             <div className="menu-list">
               <button onClick={choose(onHistory)}>Past history</button>
               <button onClick={choose(onNewChat)}>New chat</button>
-              {user ? <button onClick={choose(onLogout)}>Log out</button>
-                : <button onClick={choose(onLogin)}>Log in</button>}
+              <button onClick={choose(onLogout)}>Log out</button>
             </div>
           )}
         </div>

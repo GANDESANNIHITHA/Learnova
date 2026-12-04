@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from 'react'
 import { LEVELS, course, gradeLabel } from './curriculum.js'
-import { atTime, freeUsage, freeUsedUp, sendMessage, wakeTutor } from './api.js'
+import { atTime, freeUsage, freeUsedUp, sendMessage } from './api.js'
 import { draftAfter, outgoing, withMessage } from './chat.js'
 import { read, write, readJson, newSessionId } from './storage.js'
 import Header from './Header.jsx'
@@ -13,9 +13,9 @@ import StudyCalendar from './StudyCalendar.jsx'
 import HistoryDialog from './HistoryDialog.jsx'
 import PlansDialog from './PlansDialog.jsx'
 
-// One workspace per user (guest = null). Only logged-in users' data is saved.
-export default function Workspace({ user, onLogin, onLogout }) {
-  const dataKey = user && `studymate.data.${user}`
+// One workspace per logged-in user, saved in this browser. App shows the sign-in screen to everyone else.
+export default function Workspace({ user, onLogout }) {
+  const dataKey = `studymate.data.${user}`
   const [data, setData] = useState(() => {
     const saved = (dataKey && readJson(dataKey, null)) || {}
     return { chats: {}, hours: {}, plans: {}, scores: [], ...saved, prefs: { ...DEFAULT_PREFS, ...saved.prefs } }
@@ -42,7 +42,6 @@ export default function Workspace({ user, onLogin, onLogout }) {
   const busy = !!pending[currentId]
   const error = errors[currentId]
 
-  useEffect(() => { wakeTutor() }, [])
   // Free questions come back on their own at the reset time.
   useEffect(() => {
     if (!freeUsedUp(usage)) return
@@ -127,8 +126,7 @@ export default function Workspace({ user, onLogin, onLogout }) {
 
   return (
     <div className="app">
-      <Header user={user} onNewChat={newChat} onLogin={onLogin} onLogout={onLogout}
-        onHistory={() => (user ? setShowHistory(true) : onLogin())} />
+      <Header user={user} onNewChat={newChat} onLogout={onLogout} onHistory={() => setShowHistory(true)} />
       <aside>
         <div className="panel">
           <label>Your level
@@ -150,13 +148,7 @@ export default function Workspace({ user, onLogin, onLogout }) {
             ))}
           </div>
         </div>
-        {user ? <StudyCalendar hours={data.hours} plans={data.plans} onSave={saveHours} /> : (
-          <section className="panel">
-            <h2>Study calendar</h2>
-            <p className="hint small">Log in to track study hours and keep your chat history.</p>
-            <button onClick={onLogin}>Log in</button>
-          </section>
-        )}
+        <StudyCalendar hours={data.hours} plans={data.plans} onSave={saveHours} />
         <section className="panel">
           <h2>Study planner</h2>
           <p className="hint small">Plans that fit your scores, holidays, weather and trips, with reminders.</p>
@@ -180,7 +172,7 @@ export default function Workspace({ user, onLogin, onLogout }) {
             </span>
           </div>
         ))}
-        {tab === 'plan' && <Planner key={focus?.at ?? 'plans'} focus={focus?.id} level={level} data={data} update={update} user={user} onLogin={onLogin} onAsk={ask} chatBusy={busy} />}
+        {tab === 'plan' && <Planner key={focus?.at ?? 'plans'} focus={focus?.id} level={level} data={data} update={update} onAsk={ask} chatBusy={busy} />}
         {tab === 'chat' && <>
         <div className="messages" aria-live="polite">
           {messages.length === 0 && (

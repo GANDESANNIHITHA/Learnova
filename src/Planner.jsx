@@ -36,7 +36,7 @@ function StudyTime({ prefs, setPrefs }) {
   )
 }
 
-export default function Planner({ level, data, update, user, onLogin, onAsk, focus, chatBusy }) {
+export default function Planner({ level, data, update, onAsk, focus, chatBusy }) {
   const { prefs, scores, hours } = data
   const plans = Object.values(data.plans).sort((a, b) => a.exam.localeCompare(b.exam))
   const [openId, setOpenId] = useState(() => (data.plans[focus] ? focus : plans[0]?.id ?? null))
@@ -138,7 +138,6 @@ export default function Planner({ level, data, update, user, onLogin, onAsk, foc
 
   return (
     <div className="planner">
-      {!user && <p className="banner">You're a guest, so plans and scores are lost when you leave. <button className="link" onClick={onLogin}>Log in</button> to keep them on this device.</p>}
       {plans.length > 0 && (
         <div className="plan-tabs">
           {plans.map((p) => <button key={p.id} className={p.id === openId ? 'on' : ''} aria-pressed={p.id === openId} onClick={() => { setOpenId(p.id); setNote(''); setError('') }}>{p.subject} · {pretty(p.exam)}</button>)}

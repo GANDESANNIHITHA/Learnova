@@ -1,0 +1,56 @@
+import { useState } from 'react'
+import { logIn, signUp } from './auth.js'
+
+// The only screen people see until they log in or create an account.
+export default function SignIn({ onDone }) {
+  const [creating, setCreating] = useState(false)
+  const [username, setUsername] = useState('')
+  const [password, setPassword] = useState('')
+  const [remember, setRemember] = useState(false)
+  const [error, setError] = useState('')
+  const [busy, setBusy] = useState(false)
+
+  async function submit(e) {
+    e.preventDefault()
+    setBusy(true); setError('')
+    try { onDone(await (creating ? signUp : logIn)(username, password, remember)) }
+    catch (err) { setError(err.message); setBusy(false) }
+  }
+
+  return (
+    <div className="signin">
+      <section className="signin-intro">
+        <h1>StudyMate</h1>
+        <p>Your tutor from kindergarten to master's.</p>
+        <ul>
+          <li>An AI tutor that explains step by step, at your grade</li>
+          <li>Study plans that fit your exams, scores and holidays</li>
+          <li>Find weak topics from low marks and practise them</li>
+        </ul>
+      </section>
+      <form className="signin-card stack" onSubmit={submit}>
+        <h2>{creating ? 'Create your account' : 'Log in to StudyMate'}</h2>
+        <p className="hint small">{creating ? 'It takes a few seconds.' : 'Log in to use StudyMate.'}</p>
+        <label>Username
+          <input autoFocus required autoComplete="username" value={username} onChange={(e) => setUsername(e.target.value)} />
+        </label>
+        <label>Password
+          <input required type="password" autoComplete={creating ? 'new-password' : 'current-password'} minLength={creating ? 8 : undefined}
+            value={password} onChange={(e) => setPassword(e.target.value)} />
+        </label>
+        <label className="check">
+          <input type="checkbox" checked={remember} onChange={(e) => setRemember(e.target.checked)} />
+          Remember me on this device
+        </label>
+        {error && <p className="form-error" role="alert">{error}</p>}
+        <button className="primary" disabled={busy}>{busy ? 'Please wait…' : creating ? 'Create account' : 'Log in'}</button>
+        <p className="small switch">{creating ? 'Already have an account?' : 'New to StudyMate?'}{' '}
+          <button type="button" className="link" onClick={() => { setCreating(!creating); setError('') }}>
+            {creating ? 'Log in' : 'Create an account'}
+          </button>
+        </p>
+        <p className="hint small">Accounts are saved only in this browser. Don't reuse an important password.</p>
+      </form>
+    </div>
+  )
+}
