@@ -33,8 +33,6 @@ th, td { border: 1px solid var(--line); padding: 6px 10px; text-align: left; bac
 .katex-display { overflow-x: auto; overflow-y: hidden; }
 .typing { padding: 10px 16px; color: var(--muted); }
 .error { display: flex; gap: 12px; align-items: center; justify-content: space-between; background: #fff0f0; border: 1px solid #f3b4b4; border-radius: 12px; padding: 10px 14px; }
-.composer { display: flex; gap: 8px; align-items: flex-end; padding-top: 10px; }
-.composer textarea { resize: none; }
 .note { font-size: .75rem; text-align: center; margin: 6px 0 0; }
 @media (max-width: 760px) {
   .app { display: flex; flex-direction: column; height: auto; }
@@ -130,7 +128,6 @@ progress { width: 100%; accent-color: var(--brand); }
 .voice-list li { display: flex; flex-direction: column; gap: 6px; border-top: 1px solid var(--line); padding-top: 8px; }
 .voice-list audio { width: 100%; height: 40px; }
 .voice-list button, .voice-list .button { padding: 4px 12px; font-size: .82rem; }
-.mic.on { background: var(--brand-soft); border-color: var(--brand); }
 .moved { display: flex; flex-wrap: wrap; gap: 8px; justify-content: space-between; align-items: center; margin-bottom: 8px; } .moved > span:first-child { flex: 1; min-width: 200px; }
 .moved button { padding: 4px 12px; font-size: .82rem; }
 /* Improve low marks */
@@ -165,3 +162,31 @@ dialog:has(.plans) { width: min(620px, calc(100vw - 32px)); }
 .bubble.syllabus-alert { background: #fff4d6; border: 1px solid #f0c75e; border-left: 4px solid #d99a00; color: #4a3600; padding: 4px 16px; }
 .syllabus-alert .alert-title { font-weight: 700; margin-bottom: 4px; color: #6b4c00; }
 .syllabus-alert p { margin: 8px 0; } .syllabus-alert .small { color: #6b5a2e; }
+/* Question box, chatbot style */
+.composer { position: relative; display: flex; flex-direction: column; gap: 6px; margin-top: 10px; padding: 8px 10px; border: 1px solid var(--line); border-radius: 18px; background: var(--card); box-shadow: 0 2px 10px #1c23330f; }
+.composer:focus-within { border-color: var(--brand); }
+.composer textarea { border: 0; padding: 6px 4px; resize: none; background: transparent; box-shadow: none; outline: none; max-height: 160px; }
+.composer.dragging { border-style: dashed; border-color: var(--brand); background: var(--brand-soft); }
+.composer.listening { border-color: #d64545; box-shadow: 0 0 0 3px #d6454522; }
+.composer-bar { display: flex; align-items: center; gap: 8px; }
+.composer-bar .bar-status { flex: 1; font-size: .78rem; color: var(--muted); min-width: 0; }
+.composer .icon { width: 38px; height: 38px; padding: 0; border-radius: 50%; font-size: 1.15rem; line-height: 1; display: inline-grid; place-items: center; }
+.composer .send { border-radius: 999px; padding: 8px 18px; }
+.composer .mic.listening { background: #d64545; border-color: #d64545; color: #fff; animation: pulse 1.2s ease-in-out infinite; }
+.composer .mic.transcribing, .composer .mic.starting { opacity: .6; }
+@keyframes pulse { 0%, 100% { box-shadow: 0 0 0 0 #d6454566; } 50% { box-shadow: 0 0 0 7px #d6454500; } }
+@media (prefers-reduced-motion: reduce) { .composer .mic.listening { animation: none; } }
+.plus { position: relative; }
+.menu-list.up { top: auto; bottom: calc(100% + 6px); left: 0; right: auto; width: 200px; }
+.tray { list-style: none; margin: 0; padding: 0 0 2px; display: flex; flex-wrap: wrap; gap: 8px; }
+.attachment { display: flex; align-items: center; gap: 8px; max-width: 220px; padding: 4px 6px 4px 4px; border: 1px solid var(--line); border-radius: 12px; background: var(--bg); font-size: .8rem; }
+.attachment img, .attachment .file-icon { width: 40px; height: 40px; border-radius: 8px; object-fit: cover; flex-shrink: 0; display: grid; place-items: center; background: #fff; font-size: 1.2rem; }
+.attachment .file-name { display: flex; flex-direction: column; min-width: 0; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
+.attachment .file-name small { color: var(--muted); }
+.attachment button { padding: 2px 7px; border-radius: 50%; font-size: .75rem; }
+.attachment.loading { color: var(--muted); padding: 10px 12px; }
+.drop-hint { position: absolute; inset: 0; display: grid; place-items: center; border-radius: 18px; color: var(--brand); font-weight: 600; pointer-events: none; }
+.composer-note { text-align: left; margin-top: 4px; }
+.msg-files { display: flex; flex-wrap: wrap; gap: 6px; margin: 10px 0 4px; }
+.msg-files img { width: 120px; height: 120px; object-fit: cover; border-radius: 10px; border: 2px solid #ffffff55; }
+.file-chip { display: inline-block; padding: 4px 10px; border-radius: 999px; background: #ffffff2e; font-size: .85rem; }

@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState } from 'react'
 import { dateKey, newSessionId } from './storage.js'
 import { clock, extension, loadNotes, micError, recordingType, removeNote, saveNote } from './voiceNotes.js'
+import { canTranscribe, transcribeAudio } from './api.js'
 
 const MAX_SECONDS = 600
 const Speech = globalThis.SpeechRecognition ?? globalThis.webkitSpeechRecognition
@@ -10,7 +11,7 @@ export default function VoiceRecorder({ user, onText, onClose }) {
   const [notes, setNotes] = useState([])
   const [state, setState] = useState('idle') // idle | starting | recording | paused
   const [seconds, setSeconds] = useState(0)
-  const [toText, setToText] = useState(false)
+  const [toText, setToText] = useState(!!Speech) // speech to text is on unless the student turns it off
   const [heard, setHeard] = useState('')
   const [message, setMessage] = useState('')
   const live = useRef({}) // recorder, stream, speech, chunks, text, interim, seconds
@@ -103,6 +104,14 @@ export default function VoiceRecorder({ user, onText, onClose }) {
     if (!blob.size) { if (alive.current) setMessage('Nothing was recorded.'); return }
     const note = { id: newSessionId(), user, created: Date.now(), seconds: job.seconds, type, blob, text: (job.text + job.interim).trim() }
     if (alive.current) setNotes((l) => [note, ...l])
+    // Without speech to text in the browser, the tutor turns the recording into text.
+    if (!note.text && !Speech && canTranscribe) {
+      if (alive.current) setMessage('Turning your recording into text…')
+      try { note.text = await transcribeAudio(blob) } catch (e) { if (alive.current) setMessage(e.message) }
+      if (alive.current) setNotes((l) => l.map((n) => (n.id === note.id ? { ...note } : n)))
+    }
+    // What was said goes straight into the question box, ready to send or edit.
+    if (note.text && alive.current) { onText(note.text); setMessage('Your words were added to the question box. Check them, then press Send.') }
     if (!user) return
     try { await saveNote(note) } catch { if (alive.current) setMessage('This note could not be saved. Download it before you close the page.') }
   }
@@ -131,7 +140,7 @@ export default function VoiceRecorder({ user, onText, onClose }) {
           {Speech ? (
             <label className="check small"><input type="checkbox" checked={toText} disabled={state !== 'idle'} onChange={(e) => setToText(e.target.checked)} />
               Also turn my speech into text (your browser may send the audio to its maker, such as Google or Apple)</label>
-          ) : <p className="hint small">Speech to text isn't available in this browser, but recording works.</p>}
+          ) : <p className="hint small">{canTranscribe ? 'When you stop, the tutor turns your recording into text for the question box.' : "Speech to text isn't available in this browser, but recording works."}</p>}
           {active && heard && <p className="small heard">{heard}</p>}
         </>
       )}

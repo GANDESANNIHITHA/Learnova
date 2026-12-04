@@ -1,4 +1,5 @@
 import { newSessionId, read, readJson, write } from './storage.js'
+import { toBase64 } from './attachments.js'
 
 const CHAT_URL = import.meta.env.VITE_CHAT_URL
 const USAGE = 'studymate.usage', VISITOR = 'studymate.visitor'
@@ -71,9 +72,19 @@ export function wakeTutor() {
   return true
 }
 
-export async function sendMessage(sessionId, chatInput, { timeout = 90000 } = {}) {
+// The tutor can turn recordings into text (StudyMate's own tutor: hosted, or inside `npm run dev`).
+export const canTranscribe = /^(https?:\/\/.+)?\/(api\/)?chat$/.test(CHAT_URL ?? '')
+export async function transcribeAudio(blob, { timeout = 60000 } = {}) {
+  const data = await post({ action: 'transcribe', audio: { type: blob.type, data: await toBase64(blob) } }, timeout)
+  if (typeof data?.text !== 'string') throw new Error('Your recording could not be turned into text. Please type your question instead.')
+  return data.text.trim()
+}
+
+// `attachments`: photos and files from prepareFile(), as [{ name, type, data }].
+export async function sendMessage(sessionId, chatInput, { timeout = 90000, attachments = [] } = {}) {
   const token = readJson(USAGE, null)?.token
-  const data = await post({ action: 'sendMessage', sessionId, chatInput, visitorId: visitorId(), ...(token ? { usage: token } : {}) }, timeout)
+  const files = attachments.map(({ name, type, data }) => ({ name, type, data }))
+  const data = await post({ action: 'sendMessage', sessionId, chatInput, visitorId: visitorId(), ...(token ? { usage: token } : {}), ...(files.length ? { attachments: files } : {}) }, timeout)
   const item = Array.isArray(data) ? data[0] : data
   const reply = [item?.output, item?.text].find((r) => r != null && r !== '')
   if (reply !== undefined && typeof reply !== 'string') throw new Error('The tutor sent an answer that could not be read. Please try again.')

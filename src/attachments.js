@@ -1,0 +1,63 @@
+// Photos and files students attach to a question. Photos are made smaller before sending, so questions stay quick.
+export const MAX_FILES = 4
+export const MAX_FILE_BYTES = 7 * 1024 * 1024
+export const ACCEPT = 'image/*,.heic,.heif,application/pdf,.pdf,text/plain,.txt,text/markdown,.md,text/csv,.csv'
+const BY_EXTENSION = { png: 'image/png', jpg: 'image/jpeg', jpeg: 'image/jpeg', webp: 'image/webp', heic: 'image/heic', heif: 'image/heif', pdf: 'application/pdf', txt: 'text/plain', md: 'text/markdown', csv: 'text/csv' }
+const ALLOWED = new Set(Object.values(BY_EXTENSION))
+const BIG_SIDE = 1600, THUMB_SIDE = 160
+
+// The type the tutor accepts for a file, or null. Browsers sometimes leave the type empty (e.g. for .md), so the name is used too.
+export function fileType(name = '', type = '') {
+  const t = type.toLowerCase().split(';')[0].trim()
+  if (ALLOWED.has(t)) return t
+  if (t === 'image/jpg') return 'image/jpeg'
+  return BY_EXTENSION[name.toLowerCase().split('.').pop()] ?? null
+}
+export const isPhoto = (type) => type?.startsWith('image/')
+export function sizeLabel(bytes) {
+  if (bytes < 1024) return `${bytes} B`
+  if (bytes < 1024 * 1024) return `${Math.round(bytes / 1024)} KB`
+  return `${(bytes / (1024 * 1024)).toFixed(1)} MB`
+}
+
+export function toBase64(blob) {
+  return new Promise((resolve, reject) => {
+    const reader = new FileReader()
+    reader.onload = () => resolve(String(reader.result).split(',')[1] ?? '')
+    reader.onerror = () => reject(new Error('The file could not be read.'))
+    reader.readAsDataURL(blob)
+  })
+}
+
+async function shrink(file, side, quality) {
+  const img = await createImageBitmap(file)
+  const scale = Math.min(1, side / Math.max(img.width, img.height))
+  const canvas = document.createElement('canvas')
+  canvas.width = Math.max(1, Math.round(img.width * scale)); canvas.height = Math.max(1, Math.round(img.height * scale))
+  const ctx = canvas.getContext('2d')
+  ctx.fillStyle = '#fff'; ctx.fillRect(0, 0, canvas.width, canvas.height) // transparent PNGs get a white background
+  ctx.drawImage(img, 0, 0, canvas.width, canvas.height)
+  img.close?.()
+  return new Promise((resolve, reject) => canvas.toBlob((b) => (b ? resolve(b) : reject(new Error('The photo could not be read.'))), 'image/jpeg', quality))
+}
+const dataUrl = (blob) => new Promise((resolve, reject) => {
+  const reader = new FileReader()
+  reader.onload = () => resolve(String(reader.result)); reader.onerror = () => reject(new Error('The file could not be read.'))
+  reader.readAsDataURL(blob)
+})
+
+// Ready to send: { id, name, type, size, data (base64), thumb (small picture for photos, kept with the chat) }.
+export async function prepareFile(file) {
+  const type = fileType(file.name, file.type)
+  if (!type) throw new Error(`"${file.name}" can't be sent. Attach photos (JPG, PNG, WebP or HEIC), PDFs or text files.`)
+  const id = `${Date.now()}-${Math.random().toString(36).slice(2)}`
+  if (isPhoto(type)) {
+    try {
+      const big = await shrink(file, BIG_SIDE, 0.85)
+      const thumb = await dataUrl(await shrink(file, THUMB_SIDE, 0.7))
+      return { id, name: file.name || 'photo.jpg', type: 'image/jpeg', size: big.size, data: await toBase64(big), thumb }
+    } catch { /* this browser can't open the photo (e.g. HEIC): send it as it is */ }
+  }
+  if (file.size > MAX_FILE_BYTES) throw new Error(`"${file.name}" is too big. Each file can be up to ${sizeLabel(MAX_FILE_BYTES)}.`)
+  return { id, name: file.name, type, size: file.size, data: await toBase64(file), thumb: null }
+}

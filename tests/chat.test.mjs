@@ -216,3 +216,22 @@ test('29. an out-of-syllabus reply is shown as a reminder alert, for every grade
   assert.doesNotMatch(html('A ratio compares two amounts.'), /syllabus-alert/)
   assert.doesNotMatch(html('Sorry, that question is out of your syllabus', 'user'), /syllabus-alert/) // a student's own words are never an alert
 })
+test('30. photos and files show in the chat: small pictures for photos, names for files, and nothing unsafe', async () => {
+  const { default: Message } = await vite.ssrLoadModule('/src/Message.jsx')
+  const thumb = 'data:image/jpeg;base64,/9j/4AAQ'
+  const page = html('Please check', 'user') // a plain message still works
+  assert.match(page, /Please check/)
+  const withFiles = renderToStaticMarkup(createElement(Message, { role: 'user', text: '', files: [{ name: 'hw.jpg', type: 'image/jpeg', thumb }, { name: 'notes.pdf', type: 'application/pdf', thumb: null }, { name: 'bad', thumb: 'javascript:alert(1)' }] }))
+  assert.match(withFiles, new RegExp(`<img src="${thumb.replace(/[/+]/g, '\\$&')}" alt="hw.jpg"`))
+  assert.match(withFiles, /📄 notes\.pdf/)
+  assert.doesNotMatch(withFiles, /javascript:/)
+  assert.doesNotMatch(withFiles, /<p><\/p>/) // no empty text bubble for a photo-only question
+})
+test('31. photos go with the question, and a photo-only chat gets a title', async () => {
+  got = []; respond = json({ output: 'ok' })
+  await api.sendMessage('s1', '[Student level: Grade 6, Middle school (6-8)] ', { attachments: [{ id: 'x', name: 'hw.jpg', type: 'image/jpeg', size: 10, data: 'AAAA', thumb: 'data:image/jpeg;base64,AA' }] })
+  assert.deepEqual(got[0].body.attachments, [{ name: 'hw.jpg', type: 'image/jpeg', data: 'AAAA' }]) // the small picture stays in the browser
+  const { withMessage } = await vite.ssrLoadModule('/src/chat.js')
+  assert.equal(withMessage({}, 'c1', { role: 'user', text: '', files: [{ name: 'hw.jpg' }] }).c1.title, 'hw.jpg')
+  assert.equal(api.canTranscribe, true)
+})

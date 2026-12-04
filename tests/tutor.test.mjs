@@ -247,3 +247,38 @@ test("Gemini's out-of-syllabus replies are passed on but not counted; timetables
   assert.equal(t.data.usage.used, 1)
   assert.doesNotMatch(seen.at(-1).body.system_instruction, /Stay inside the syllabus/)
 }))
+
+/* ---- photos, files and speech to text ---- */
+const png = Buffer.from('fake-png').toString('base64')
+test('photos and files go to Gemini with the question', () => withTutor({}, async (post) => {
+  const r = await post({ ...msg('[Student level: Grade 9, High school (9-12)] Solve question 2'), attachments: [{ name: 'hw.png', type: 'image/png', data: png }] })
+  assert.equal(r.status, 200)
+  assert.deepEqual(seen[0].body.input.at(-1).content, [{ type: 'text', text: '[Student level: Grade 9, High school (9-12)] Solve question 2' }, { type: 'image', data: png, mime_type: 'image/png' }])
+  assert.match(seen[0].body.system_instruction, /attach photos or files/)
+}))
+test('a photo sent without a question asks the tutor to help with what it shows', () => withTutor({}, async (post) => {
+  await post({ ...msg('[Student level: Grade 6, Middle school (6-8)] '), attachments: [{ name: 'hw.png', type: 'image/png', data: png }] })
+  assert.match(seen[0].body.input.at(-1).content[0].text, /sent this file without typing a question/)
+}))
+test('a file the tutor cannot read is refused before Gemini is asked', () => withTutor({}, async (post) => {
+  const r = await post({ ...msg('q'), attachments: [{ name: 'essay.docx', type: 'application/msword', data: 'AAAA' }] })
+  assert.deepEqual([r.status, seen.length], [415, 0])
+  assert.match(r.data.error, /essay\.docx/)
+}))
+test('only the latest two questions keep their photos in the chat memory', () => withTutor({}, async (post) => {
+  for (const q of ['one', 'two', 'three']) await post({ ...msg(q), attachments: [{ name: `${q}.png`, type: 'image/png', data: png }] })
+  seen = []; await post(msg('four'))
+  const kinds = seen[0].body.input.filter((i) => i.type === 'user_input').map((i) => i.content.map((c) => c.type).join('+'))
+  assert.deepEqual(kinds, ['text+text', 'text+image', 'text+image', 'text'])
+}))
+test('speech to text: a recording becomes text, is not counted as a free question, and odd files are refused', () => withTutor({ freeQuestions: 1 }, async (post) => {
+  next = ok('What is photosynthesis?')
+  const audio = { type: 'audio/ogg;codecs=opus', data: Buffer.from('ogg').toString('base64') }
+  const r = await post({ action: 'transcribe', audio, visitorId: 'visitor-talk' })
+  assert.deepEqual([r.status, r.data], [200, { text: 'What is photosynthesis?' }])
+  assert.deepEqual(seen[0].body.input[0].content[1], { type: 'audio', data: audio.data, mime_type: 'audio/ogg' })
+  assert.match(seen[0].body.system_instruction, /exactly what is said/)
+  assert.equal((await post({ ...msg('q'), visitorId: 'visitor-talk' })).status, 200) // the free question is still there
+  assert.equal((await post({ action: 'transcribe', audio: { type: 'video/mp4', data: 'AAAA' } })).status, 415)
+  assert.equal((await post({ action: 'transcribe', audio: { type: 'audio/ogg', data: 'A'.repeat(10 * 1024 * 1024) } })).status, 413) // 7.5 MB
+}))

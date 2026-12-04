@@ -5,7 +5,7 @@ import { draftAfter, outgoing, withMessage } from './chat.js'
 import { read, write, readJson, newSessionId } from './storage.js'
 import Header from './Header.jsx'
 import Message from './Message.jsx'
-import VoiceRecorder from './VoiceRecorder.jsx'
+import Composer from './Composer.jsx'
 import { duePlans, revision, surroundings, undo } from './plan/reschedule.js'
 import { dateKey } from './storage.js'
 import Planner, { DEFAULT_PREFS } from './Planner.jsx'
@@ -31,7 +31,6 @@ export default function Workspace({ user, onLogout }) {
   const [usage, setUsage] = useState(freeUsage)
   const [tab, setTab] = useState('chat')
   const [focus, setFocus] = useState(null)
-  const [voice, setVoice] = useState(false)
   const [tick, setTick] = useState(0)
   const rescheduling = useRef(false)
   const [saveFailed, setSaveFailed] = useState(false)
@@ -82,18 +81,20 @@ export default function Workspace({ user, onLogout }) {
     setData((d) => ({ ...d, chats: withMessage(d.chats, id, message) }))
   }
 
-  async function send(text, { isRetry = false } = {}) {
+  // `attachments`: photos and files from the question box. Only small pictures and names are kept with the chat.
+  async function send(text, { isRetry = false, attachments = [] } = {}) {
     const clean = text.trim()
     const id = currentId
-    if (!clean || pending[id]) return
+    if ((!clean && !attachments.length) || pending[id]) return
     setErrors((e) => ({ ...e, [id]: null }))
     setPending((p) => ({ ...p, [id]: true }))
     setDraft((d) => draftAfter(d, clean))
-    if (!isRetry) addMessage(id, { role: 'user', text: clean })
+    const files = attachments.map(({ name, type, size, thumb }) => ({ name, type, size, thumb }))
+    if (!isRetry) addMessage(id, { role: 'user', text: clean, ...(files.length ? { files } : {}) })
     try {
-      addMessage(id, { role: 'tutor', text: await sendMessage(id, outgoing(clean, level.label)) })
+      addMessage(id, { role: 'tutor', text: await sendMessage(id, outgoing(clean, level.label), { attachments }) })
     } catch (e) {
-      setErrors((all) => ({ ...all, [id]: { message: e.message, text: clean, limited: !!e.limited } }))
+      setErrors((all) => ({ ...all, [id]: { message: e.message, text: clean, attachments, limited: !!e.limited } }))
     } finally {
       setPending((p) => ({ ...p, [id]: false }))
       setUsage(freeUsage())
@@ -119,10 +120,6 @@ export default function Workspace({ user, onLogout }) {
   // A new level starts at its first grade.
   function changeLevel(id) { const g = course(id).grade ?? ''; setLevelId(id); setGrade(g); write('studymate.level', id); write('studymate.grade', g) }
   function changeGrade(g) { setGrade(g); write('studymate.grade', g) }
-
-  function onKeyDown(e) {
-    if (e.key === 'Enter' && !e.shiftKey && !e.nativeEvent.isComposing) { e.preventDefault(); send(draft) }
-  }
 
   return (
     <div className="app">
@@ -188,18 +185,13 @@ export default function Workspace({ user, onLogout }) {
             <div className="error" role="alert">
               <span>{error.message}</span>
               {error.limited ? <button onClick={() => setShowPlans(true)}>See plans</button>
-                : <button onClick={() => send(error.text, { isRetry: true })}>Try again</button>}
+                : <button onClick={() => send(error.text, { isRetry: true, attachments: error.attachments })}>Try again</button>}
             </div>
           )}
           <div ref={bottom} />
         </div>
-        {voice && <VoiceRecorder user={user} onClose={() => setVoice(false)} onText={(t) => setDraft((d) => (d.trim() ? `${d.trim()} ${t}` : t))} />}
-        <form className="composer" onSubmit={(e) => { e.preventDefault(); send(draft) }}>
-          <textarea rows="2" value={draft} onChange={(e) => setDraft(e.target.value)} onKeyDown={onKeyDown}
-            placeholder="Ask your tutor…" aria-label="Your question" />
-          <button type="button" className={voice ? 'mic on' : 'mic'} aria-label="Voice recorder" aria-expanded={voice} title="Voice recorder" onClick={() => setVoice(!voice)}>🎤</button>
-          <button className="primary" disabled={busy || !draft.trim() || freeUsedUp(usage)}>Send</button>
-        </form>
+        <Composer draft={draft} setDraft={setDraft} busy={busy} blocked={freeUsedUp(usage)} user={user}
+          onSend={(text, attachments) => send(text, { attachments })} />
         <p className="note usage">
           {freeUsedUp(usage) ? <><strong>Free questions used up.</strong> More at {atTime(usage.resetAt)}. </>
             : usage ? <>Free plan: {usage.used} of {usage.limit} tutor questions used. </> : <>Free plan. </>}

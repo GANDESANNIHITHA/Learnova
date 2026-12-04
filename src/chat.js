@@ -4,7 +4,8 @@
 export const outgoing = (text, levelLabel) => (text.startsWith('timetable:') ? text : `[Student level: ${levelLabel}] ${text}`)
 
 export function withMessage(chats, id, message, now = Date.now()) {
-  const chat = chats[id] ?? { id, title: message.text.slice(0, 60), messages: [] }
+  const title = message.text || message.files?.map((f) => f.name).join(', ') || 'Photo'
+  const chat = chats[id] ?? { id, title: title.slice(0, 60), messages: [] }
   return { ...chats, [id]: { ...chat, updated: now, messages: [...chat.messages, message] } }
 }
 

@@ -4,19 +4,52 @@ import { createHmac, timingSafeEqual } from 'node:crypto'
 import { isOutOfSyllabus, outOfSyllabusReply, refuseOutright, studentContext, syllabusRules } from './syllabus.mjs'
 
 const PATH = '/v1beta/interactions'
-const MAX_BODY = 16 * 1024, MAX_INPUT = 6000, MAX_TURNS = 8, SESSION_MS = 60 * 60 * 1000, MAX_SESSIONS = 500
+const MAX_BODY = 16 * 1024 * 1024, MAX_INPUT = 6000, MAX_TURNS = 8, SESSION_MS = 60 * 60 * 1000, MAX_SESSIONS = 500
+// Photos and files a question may carry. Gemini takes about 20 MB per request in all.
+const MAX_FILES = 4, MAX_FILE_BYTES = 7 * 1024 * 1024, MAX_ALL_FILES = 12 * 1024 * 1024, MAX_TEXT_FILE = 60000
+const FILE_KINDS = {
+  'image/png': 'image', 'image/jpeg': 'image', 'image/webp': 'image', 'image/heic': 'image', 'image/heif': 'image',
+  'application/pdf': 'document', 'text/plain': 'text', 'text/markdown': 'text', 'text/csv': 'text',
+}
+const AUDIO_TYPES = new Set(['audio/ogg', 'audio/wav', 'audio/x-wav', 'audio/mpeg', 'audio/mp3', 'audio/aac', 'audio/flac', 'audio/mp4', 'audio/webm'])
+const TRANSCRIBE = 'Write down exactly what is said in the recording, in the language spoken, as plain text. Reply with only those words, with no notes or labels. If no speech can be heard, reply with nothing.'
 
 function instructions(isTimetable, ctx) {
   const base = `You are StudyMate, a patient tutor for students from kindergarten to master's level. Today is ${new Date().toDateString()}.
 Each message may start with the student's level in brackets: match your words and depth to it, but never repeat the bracket in your answer.
 Explain step by step with a short example, then ask one quick question to check understanding. Guide students through graded work instead of only giving answers.
 Use Markdown. Write maths in LaTeX between $ signs. If you are unsure, say so, and tell students to confirm syllabus details with their school.
-Keep everything safe and suitable for children.`
+Keep everything safe and suitable for children.
+Students may attach photos or files, such as homework, worksheets, diagrams or notes. Read them carefully and help with what they show; the syllabus rules below apply to them too.`
   return isTimetable ? `${base}
 This message asks for a study timetable. Reply with a Markdown table with the columns Date, Time needed, Topic and What to do.
 Use only the dates given and never exceed the hours given for a date. Give hard topics more time, and finish with revision and a practice test. Do not invent dates.` : base + syllabusRules(ctx)
 }
 class TutorError extends Error { constructor(status, message, extra) { super(message); this.status = status; this.extra = extra } }
+
+const BASE64 = /^[A-Za-z0-9+/]+={0,2}$/
+const bytesOf = (b64) => Math.floor((b64.length * 3) / 4) - (b64.endsWith('==') ? 2 : b64.endsWith('=') ? 1 : 0)
+const mimeOf = (type) => String(type ?? '').toLowerCase().split(';')[0].trim()
+
+// Turns the photos and files sent with a question into Gemini content, or explains clearly why one can't be used.
+export function attachmentContent(list) {
+  if (list == null) return []
+  if (!Array.isArray(list)) throw new TutorError(400, 'The attached files could not be read.')
+  if (list.length > MAX_FILES) throw new TutorError(413, `You can attach up to ${MAX_FILES} photos or files to one question.`)
+  let total = 0
+  return list.map((f) => {
+    const name = typeof f?.name === 'string' && f.name.trim() ? f.name.replace(/[\r\n"]/g, ' ').trim().slice(0, 120) : 'file'
+    const type = mimeOf(f?.type), kind = FILE_KINDS[type]
+    if (!kind) throw new TutorError(415, `"${name}" can't be read by the tutor. Send photos (JPG, PNG, WebP or HEIC), PDFs or text files.`)
+    if (typeof f.data !== 'string' || !BASE64.test(f.data)) throw new TutorError(400, `"${name}" could not be read. Try attaching it again.`)
+    const size = bytesOf(f.data)
+    total += size
+    if (size > MAX_FILE_BYTES || total > MAX_ALL_FILES) throw new TutorError(413, `"${name}" is too big. Each file can be up to 7 MB, and 12 MB in all.`)
+    if (kind !== 'text') return { type: kind, data: f.data, mime_type: type }
+    const text = Buffer.from(f.data, 'base64').toString('utf8')
+    return { type: 'text', text: `File "${name}":\n${text.length > MAX_TEXT_FILE ? `${text.slice(0, MAX_TEXT_FILE)}\n(The rest of this file was cut off.)` : text}` }
+  })
+}
 
 export function replyText(data) {
   return (data?.steps ?? []).filter((s) => s.type === 'model_output')
@@ -77,9 +110,12 @@ export function createTutor({
     for (const [k, s] of sessions) if (Date.now() - s.at > SESSION_MS) sessions.delete(k)
     return sessions.get(id)?.turns ?? []
   }
+  // Photos and files are kept only for the latest two questions, so long chats don't fill the server's memory.
+  const lighten = (t) => ({ ...t, question: { ...t.question, content: t.question.content.map((c) => (c.type === 'image' || c.type === 'document' ? { type: 'text', text: '(An earlier photo or file was here.)' } : c)) } })
   function remember(id, turns) {
+    const kept = turns.slice(-MAX_TURNS)
     sessions.delete(id)
-    sessions.set(id, { at: Date.now(), turns: turns.slice(-MAX_TURNS) })
+    sessions.set(id, { at: Date.now(), turns: kept.map((t, i) => (i < kept.length - 2 ? lighten(t) : t)) })
     if (sessions.size > MAX_SESSIONS) sessions.delete(sessions.keys().next().value)
   }
 
@@ -89,7 +125,7 @@ export function createTutor({
   // A model that was just busy, slow or out of quota rests for a while: until then it is asked last, so it doesn't slow every answer.
   const resting = new Map()
   // When a model is overloaded the other one answers at once. With only one model, an overloaded one is tried once more.
-  async function askGemini(past, question, isTimetable, ctx) {
+  async function askGemini(past, question, system) {
     const now = Date.now(), all = [model, ...(backupModel && backupModel !== model ? [backupModel] : [])]
     const tired = (n) => resting.get(n) > now
     const names = all.length > 1 ? [...all.filter((n) => !tired(n)), ...all.filter(tired)] : [model, model]
@@ -97,7 +133,7 @@ export function createTutor({
     for (let i = 0; ; i++) {
       const name = names[i], last = i === names.length - 1, again = names[i + 1] === name
       try {
-        const data = await askModel(name, inputFor(past, question, name), isTimetable, ctx, Math.max(1, last ? end - Date.now() : Math.min(end - Date.now(), attemptMs)))
+        const data = await askModel(name, inputFor(past, question, name), system, Math.max(1, last ? end - Date.now() : Math.min(end - Date.now(), attemptMs)))
         resting.delete(name)
         return { data, name }
       } catch (e) {
@@ -108,13 +144,13 @@ export function createTutor({
     }
   }
   const busy = (e) => Object.assign(e, { busy: true })
-  async function askModel(model, input, isTimetable, ctx, ms) {
+  async function askModel(model, input, system, ms) {
     let res
     try {
       res = await fetch(baseUrl + PATH, {
         method: 'POST', signal: AbortSignal.timeout(ms),
         headers: { 'Content-Type': 'application/json', 'x-goog-api-key': apiKey, 'Api-Revision': '2026-05-20' },
-        body: JSON.stringify({ model, input, store: false, system_instruction: instructions(isTimetable, ctx), generation_config: { max_output_tokens: 8192, thinking_level: 'low' } }),
+        body: JSON.stringify({ model, input, store: false, system_instruction: system, generation_config: { max_output_tokens: 8192, thinking_level: 'low' } }),
       })
     } catch (e) {
       log.error(`[tutor] ${model} could not be reached: ${e.name}`)
@@ -136,11 +172,25 @@ export function createTutor({
     return data
   }
 
+  // Speech to text for browsers that can't do it themselves. It is not counted as a free question.
+  async function transcribe(body, ip) {
+    const audio = body.audio, type = mimeOf(audio?.type)
+    if (!AUDIO_TYPES.has(type) || typeof audio.data !== 'string' || !BASE64.test(audio.data)) throw new TutorError(415, 'That recording could not be turned into text.')
+    if (bytesOf(audio.data) > MAX_FILE_BYTES) throw new TutorError(413, 'That recording is too long to turn into text. Keep it under about 5 minutes.')
+    if (!apiKey) throw new TutorError(503, 'The tutor has no Gemini key yet. Add GEMINI_API_KEY.')
+    limit(ip)
+    const question = { type: 'user_input', content: [{ type: 'text', text: 'Transcribe this recording.' }, { type: 'audio', data: audio.data, mime_type: type === 'audio/x-wav' ? 'audio/wav' : type }] }
+    const { data } = await askGemini([], question, TRANSCRIBE)
+    return { text: replyText(data) }
+  }
+
   async function answer(body, ip) {
+    if (body?.action === 'transcribe') return transcribe(body, ip)
     const { sessionId, chatInput } = body ?? {}
     if (typeof chatInput !== 'string' || !chatInput.trim()) throw new TutorError(400, 'The message is empty.')
     if (chatInput.length > MAX_INPUT) throw new TutorError(413, 'That message is too long. Please shorten it.')
     if (typeof sessionId !== 'string' || !/^[\w-]{1,80}$/.test(sessionId)) throw new TutorError(400, 'The chat session is not valid. Start a new chat.')
+    const files = attachmentContent(body.attachments)
     if (!apiKey) throw new TutorError(503, 'The tutor has no Gemini key yet. Add GEMINI_API_KEY.')
     const now = Date.now()
     const visitor = typeof body.visitorId === 'string' && /^[\w-]{8,80}$/.test(body.visitorId) ? body.visitorId : `ip-${ip}`
@@ -156,8 +206,11 @@ export function createTutor({
     if (refused) return { output: outOfSyllabusReply(ctx, refused), ...(free ? { usage: saveUsage(visitor, free) } : {}) }
     limit(ip)
     const past = history(sessionId)
-    const question = { type: 'user_input', content: [{ type: 'text', text: chatInput }] }
-    const { data, name } = await askGemini(past, question, isTimetable, ctx)
+    const asked = files.length && !ctx.question
+      ? `${chatInput}\n(The student sent ${files.length > 1 ? 'these files' : 'this file'} without typing a question. Help with what ${files.length > 1 ? 'they show' : 'it shows'}, if it is in their syllabus.)`
+      : chatInput
+    const question = { type: 'user_input', content: [{ type: 'text', text: asked }, ...files] }
+    const { data, name } = await askGemini(past, question, instructions(isTimetable, ctx))
     const text = replyText(data)
     if (!text) {
       log.error(`[tutor] Gemini gave no text (status ${data?.status})`)

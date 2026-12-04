@@ -20,7 +20,10 @@ function protectDollars(text) {
   ).join('')
 }
 
-export default function Message({ role, text: saved }) {
+// Saved small pictures must be real image data, so a damaged or edited chat can't load anything else.
+const picture = (thumb) => typeof thumb === 'string' && /^data:image\/(jpeg|png|webp);base64,/.test(thumb)
+
+export default function Message({ role, text: saved, files }) {
   const text = typeof saved === 'string' ? saved : '(This message could not be shown.)'
   // A question outside the student's syllabus: shown as a reminder, not as an answer.
   if (role === 'tutor' && isOutOfSyllabus(text)) return (
@@ -35,7 +38,15 @@ export default function Message({ role, text: saved }) {
   return (
     <div className={`msg ${role}`}>
       <div className="bubble">
-        {role === 'user' ? <p>{text}</p> : (
+        {role === 'user' ? <>
+          {Array.isArray(files) && files.length > 0 && (
+            <div className="msg-files">
+              {files.map((f, i) => (picture(f?.thumb) ? <img key={i} src={f.thumb} alt={String(f.name ?? 'Photo')} title={String(f.name ?? '')} />
+                : <span key={i} className="file-chip">📄 {String(f?.name ?? 'File')}</span>))}
+            </div>
+          )}
+          {text && <p>{text}</p>}
+        </> : (
           <ReactMarkdown remarkPlugins={[remarkGfm, remarkMath]} rehypePlugins={[rehypeKatex]}
             components={{
               table: ({ node, ...props }) => <div className="table-wrap"><table {...props} /></div>,
