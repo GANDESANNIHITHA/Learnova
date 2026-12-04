@@ -1,5 +1,6 @@
 import { useState } from 'react'
 import { logIn, signUp } from './auth.js'
+import logo from './assets/applettek-logo.png'
 
 // The only screen people see until they log in or create an account.
 export default function SignIn({ onDone }) {
@@ -20,15 +21,21 @@ export default function SignIn({ onDone }) {
   return (
     <div className="signin">
       <section className="signin-intro">
-        <h1>StudyMate</h1>
-        <p>Your tutor from kindergarten to master's.</p>
-        <ul>
-          <li>An AI tutor that explains step by step, at your grade</li>
-          <li>Study plans that fit your exams, scores and holidays</li>
-          <li>Find weak topics from low marks and practise them</li>
-        </ul>
+        <div className="brand">
+          <span className="logo-badge"><img src={logo} alt="Applettek" /></span>
+          <span><strong>StudyMate</strong><small>by Applettek · AI study tutor</small></span>
+        </div>
+        <div className="signin-pitch">
+          <h1>Your AI tutor from kindergarten to master's</h1>
+          <ul>
+            <li><span aria-hidden="true">✦</span>An AI tutor that explains step by step, at your grade</li>
+            <li><span aria-hidden="true">◎</span>Study plans that fit your exams, scores and holidays</li>
+            <li><span aria-hidden="true">↗</span>Find weak topics from low marks and practise them</li>
+          </ul>
+        </div>
       </section>
       <form className="signin-card stack" onSubmit={submit}>
+        <img className="card-logo" src={logo} alt="Applettek" />
         <h2>{creating ? 'Create your account' : 'Log in to StudyMate'}</h2>
         <p className="hint small">{creating ? 'It takes a few seconds.' : 'Log in to use StudyMate.'}</p>
         <label>Username

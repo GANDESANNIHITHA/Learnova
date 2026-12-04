@@ -78,7 +78,8 @@ export default function Workspace({ user, onLogout }) {
     }, 4000)
     return () => clearTimeout(timer)
   }, [data.plans, data.prefs.autoReschedule, tick])
-  useEffect(() => { bottom.current?.scrollIntoView({ block: 'end' }) }, [messages.length, busy, currentId, tab])
+  // Scroll to the newest message; an empty chat stays at the top so its welcome is in view.
+  useEffect(() => { if (messages.length || busy) bottom.current?.scrollIntoView({ block: 'end' }) }, [messages.length, busy, currentId, tab])
   // The daily study reminder: while StudyMate is open, a notification at the student's chosen time on days without study.
   useEffect(() => {
     const check = () => {

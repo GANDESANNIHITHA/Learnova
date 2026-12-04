@@ -1,4 +1,5 @@
 import { useEffect, useRef, useState } from 'react'
+import mark from './assets/applettek-mark.png'
 
 export default function Header({ user, onNewChat, onLogout, onHistory }) {
   const [open, setOpen] = useState(false)
@@ -18,7 +19,10 @@ export default function Header({ user, onNewChat, onLogout, onHistory }) {
 
   return (
     <header>
-      <div><h1>StudyMate</h1><p>Your tutor from kindergarten to master's</p></div>
+      <div className="brand-header">
+        <img className="header-logo" src={mark} alt="Applettek" />
+        <div><h1>StudyMate</h1><p>Your tutor from kindergarten to master's · by Applettek</p></div>
+      </div>
       <div className="top-right">
         <span className="who">Hi, <strong>{user}</strong></span>
         <div className="menu" ref={menu}>
