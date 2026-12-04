@@ -5,6 +5,8 @@ import { createPlan, earliestStart, LEADS, leadStart, MAX_DAYS, neededMinutes, r
 import { nowMinutes, revision, surroundings, undo } from './plan/reschedule.js'
 import { ScoresPanel, TripsPanel, HolidaysPanel, DAYS } from './PlannerPanels.jsx'
 import PlanView from './PlanView.jsx'
+import ImprovePanel from './ImprovePanel.jsx'
+import { improvementPlan } from './plan/improve.js'
 
 export const DEFAULT_PREFS = {
   hours: 2, startTime: '17:00', daysOff: [], country: '', city: null, holidayEffect: 'rest', longEffect: 'light',
@@ -97,6 +99,15 @@ export default function Planner({ level, data, update, user, onLogin, onAsk, foc
     } finally { setBusy(false) }
   }
 
+  // Fills in the new-plan form from low marks; the student checks the test date and presses Create plan.
+  function planToImprove(area) {
+    const preset = improvementPlan(area, today)
+    setOpenId(null); setError(''); setSuggested('')
+    setForm({ ...form, ...preset, lead: 'now', custom: '' })
+    setNote(`Improvement plan for ${area.subject}: the weak topics are filled in, and the weakest are marked hard so they get more time. Set the exam date to your next ${area.subject} test, then press Create plan.`)
+    setTimeout(() => document.getElementById('new-plan')?.scrollIntoView({ behavior: 'smooth', block: 'start' }), 0)
+  }
+
   async function revise(plan) {
     setBusy(true); setError(''); setNote('')
     try {
@@ -134,6 +145,7 @@ export default function Planner({ level, data, update, user, onLogin, onAsk, foc
           <button className={open ? '' : 'on'} aria-pressed={!open} onClick={() => { setOpenId(null); setNote(''); setError('') }}>+ New plan</button>
         </div>
       )}
+      <ImprovePanel scores={scores} level={level} onAsk={onAsk} chatBusy={chatBusy} onPlan={planToImprove} />
       {error && <p className="form-error" role="alert">{error}</p>}
       {note && <p className="banner" role="status">{note}</p>}
 
@@ -143,7 +155,7 @@ export default function Planner({ level, data, update, user, onLogin, onAsk, foc
       )}
 
       {!open && (
-        <form className="stack" onSubmit={create}>
+        <form id="new-plan" className="stack" onSubmit={create}>
           <h2>New study plan</h2>
           <div className="fields">
             <label>Subject

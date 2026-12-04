@@ -133,3 +133,13 @@ progress { width: 100%; accent-color: var(--brand); }
 .mic.on { background: var(--brand-soft); border-color: var(--brand); }
 .moved { display: flex; flex-wrap: wrap; gap: 8px; justify-content: space-between; align-items: center; margin-bottom: 8px; } .moved > span:first-child { flex: 1; min-width: 200px; }
 .moved button { padding: 4px 12px; font-size: .82rem; }
+/* Improve low marks */
+.improve-subject { display: flex; flex-direction: column; gap: 8px; padding-top: 10px; border-top: 1px solid var(--line); }
+.improve-subject h3 { margin: 0; font-size: 1rem; display: flex; gap: 8px; align-items: center; flex-wrap: wrap; }
+.improve-subject .rows li { flex-wrap: wrap; }
+.improve-subject .primary { align-self: flex-start; }
+.level { border-radius: 999px; padding: 1px 8px; font-size: .75rem; font-weight: 600; white-space: nowrap; }
+.level.needs-work { background: #fde2e1; color: #8a1c17; }
+.level.could-improve { background: #fff4d6; color: #5b4300; }
+.level.good { background: #dff5e3; color: #1d5a2c; }
+.tools { margin: 4px 0 0; padding-left: 18px; display: flex; flex-direction: column; gap: 3px; }
