@@ -1,10 +1,22 @@
 import { useState } from 'react'
 import { dateKey } from './storage.js'
 import { helpPrompts } from './plan/improve.js'
+import { DAY_TIMES, clock12 } from './plan/dates.js'
+import { CARDS, canDo } from './lifeSkills.js'
 import {
-  AREAS, BALANCED_DAY, HOBBY_IDEAS, MY_DAY_DEFAULTS, REFLECT, dayShares, goalDone, gradeProgress, helpIdeas, isSunday, myDay, prettyTime,
-  sleepCheck, sleepNeed, suggestGoals, weekLabel, weekStart,
+  AREAS, BALANCED_DAY, HOBBY_IDEAS, MAX_HOBBIES, MY_DAY_DEFAULTS, REFLECT, REFLECT_HINTS, REFLECT_ICONS, achievements, cleanHobby, dayShares, encouragement,
+  goalDone, gradeProgress, helpIdeas, hobbiesOf, isSunday, myDay, prettyTime, sleepCheck, sleepNeed, suggestGoals, weekLabel, weekStart,
 } from './plan/week.js'
+
+// A time picker on the 12-hour clock. The value stays a 24-hour 'HH:MM' inside.
+function TimeSelect({ value, onChange, label }) {
+  return (
+    <select aria-label={label} value={value} onChange={(e) => onChange(e.target.value)}>
+      {!DAY_TIMES.some(([t]) => t === value) && <option value={value}>{clock12(value)}</option>}
+      {DAY_TIMES.map(([t, text]) => <option key={t} value={t}>{text}</option>)}
+    </select>
+  )
+}
 
 // My week: good grades, good character and good habits, as small goals to practice and reflect on.
 export default function MyWeekView({ data, update, setPrefs, level, classes, onAsk, chatBusy }) {
@@ -14,6 +26,8 @@ export default function MyWeekView({ data, update, setPrefs, level, classes, onA
   const prefs = { bedtime: '21:30', wake: '06:30', hobby: '', ...data.prefs }
   return (
     <div className="my-week">
+      <div className="week-columns">
+      <div className="week-main">
       <section className="box week-head">
         <h2>My week <span className="hint">{weekLabel(start)}</span></h2>
         <p className="small">Good grades, good character and good habits: one small goal for each, then a short look back on Sunday.</p>
@@ -22,8 +36,70 @@ export default function MyWeekView({ data, update, setPrefs, level, classes, onA
       <Goals week={week} setWeek={setWeek} data={data} level={level} prefs={prefs} setPrefs={setPrefs} today={today} />
       <GradeGoals data={data} update={update} classes={classes} onAsk={onAsk} chatBusy={chatBusy} />
       <BalancedDay prefs={prefs} setPrefs={setPrefs} level={level} tonightMinutes={data.tonight?.date === today ? (data.tonight.items ?? []).reduce((n, i) => n + i.minutes, 0) || null : null} />
-      <Reflection week={week} setWeek={setWeek} weeks={data.weeks ?? {}} start={start} today={today} />
+      <Reflection week={week} setWeek={setWeek} start={start} today={today} />
+      </div>
+      <Achievements data={data} />
+      </div>
     </div>
+  )
+}
+
+// The student's own hobbies, in their own words. The hobby goal uses them.
+function Hobbies({ prefs, setPrefs, onUse }) {
+  const hobbies = hobbiesOf(prefs)
+  const [text, setText] = useState('')
+  const [note, setNote] = useState('')
+  function add(e) {
+    e.preventDefault()
+    const h = cleanHobby(text)
+    if (!h) return setNote('Write your hobby in 2 to 40 letters, like "playing piano" or "baking".')
+    if (hobbies.some((x) => x.toLowerCase() === h.toLowerCase())) return setNote(`${h} is already in your list.`)
+    if (hobbies.length >= MAX_HOBBIES) return setNote(`You can list up to ${MAX_HOBBIES} hobbies.`)
+    setPrefs({ hobbies: [...hobbies, h], hobby: hobbies[0] ?? h }); setText(''); setNote('')
+  }
+  return (
+    <div className="hobbies">
+      <strong className="small">🎨 My hobbies</strong>
+      {hobbies.length > 0 && (
+        <div className="chips">
+          {hobbies.map((h) => (
+            <span key={h} className="chip own"><button type="button" onClick={() => onUse?.(h)} title={onUse ? 'Use for my hobby goal' : undefined}>{h}</button>
+              <button type="button" className="remove" aria-label={`Remove ${h}`} onClick={() => { const next = hobbies.filter((x) => x !== h); setPrefs({ hobbies: next, hobby: next[0] ?? '' }) }}>✕</button></span>
+          ))}
+        </div>
+      )}
+      <form className="add-class" onSubmit={add}>
+        <input value={text} onChange={(e) => setText(e.target.value)} list="hobby-ideas" maxLength={40} placeholder="Write a hobby in your own words, e.g. playing piano" aria-label="Add a hobby" />
+        <datalist id="hobby-ideas">{HOBBY_IDEAS.map((h) => <option key={h} value={h} />)}</datalist>
+        <button disabled={!text.trim()}>Add</button>
+      </form>
+      {note && <p className="small form-error" role="status">{note}</p>}
+      {hobbies.length > 0 && onUse && <p className="hint small">Tap a hobby to use it for this week's hobby goal.</p>}
+    </div>
+  )
+}
+
+// 🏆 Everything the student has achieved: weekly reflections (with encouragement), goals, life skills and grade goals.
+function Achievements({ data }) {
+  const a = achievements(data, canDo, CARDS.map((c) => c.id))
+  const stats = [['📝', a.totals.reflections, 'reflections'], ['✅', a.totals.goalsDone, 'goals finished'], ['🌟', a.totals.skills, 'life skills'], ['🎯', a.totals.gradeGoalsMet, 'grade goals reached']]
+  return (
+    <aside className="box achievements" aria-label="My achievements">
+      <h2>🏆 My achievements</h2>
+      <div className="ach-stats">{stats.map(([icon, n, label]) => <div key={label} className="ach-stat"><span aria-hidden="true">{icon}</span><strong>{n}</strong><small>{label}</small></div>)}</div>
+      <h3 className="small">My weekly reflections</h3>
+      {!a.weeks.length ? <p className="hint small">Save your weekly reflection and it appears here, with a note to keep you going.</p> : (
+        <ul className="ach-weeks">
+          {a.weeks.map((w) => (
+            <li key={w.start} className="ach-week">
+              <div className="ach-week-head"><strong>{w.label}</strong>{w.goalsTotal > 0 && <span className="tag">{w.goalsDone}/{w.goalsTotal} goals</span>}</div>
+              <p className="ach-cheer">{w.message}</p>
+              {REFLECT.filter(([id]) => w.reflection[id]?.trim()).map(([id, q]) => <p key={id} className="small"><span aria-hidden="true">{REFLECT_ICONS[id]}</span> <em>{q}</em> {w.reflection[id]}</p>)}
+            </li>
+          ))}
+        </ul>
+      )}
+    </aside>
   )
 }
 
@@ -32,8 +108,9 @@ function Goals({ week, setWeek, data, level, prefs, setPrefs, today }) {
   const ideas = helpIdeas(level.id)
   const change = (id, patch) => setWeek((w) => ({ ...w, goals: w.goals.map((g) => (g.id === id ? { ...g, ...patch } : g)) }))
   function make() {
-    setWeek((w) => ({ ...w, goals: suggestGoals({ assignments: data.assignments ?? [], scores: data.scores ?? [], levelId: level.id, today, hobby: prefs.hobby, bedtime: prefs.bedtime }) }))
+    setWeek((w) => ({ ...w, goals: suggestGoals({ assignments: data.assignments ?? [], scores: data.scores ?? [], levelId: level.id, today, hobby: hobbiesOf(prefs)[0] ?? '', bedtime: prefs.bedtime }) }))
   }
+  const useHobby = (h) => setWeek((w) => ({ ...w, goals: w.goals.map((g) => (g.area === 'hobby' ? { ...g, text: `Spend 20 minutes ${h}` } : g)) }))
   return (
     <section className="box" aria-label="My goals this week">
       <div className="tonight-head">
@@ -43,13 +120,10 @@ function Goals({ week, setWeek, data, level, prefs, setPrefs, today }) {
       {!goals ? (
         <div className="stack">
           <p className="small">StudyMate suggests one goal for each part of your week, from your assignments and scores. You can change any of them.</p>
-          <label className="small">A hobby I enjoy (optional)
-            <input value={prefs.hobby} list="hobby-ideas" maxLength={40} onChange={(e) => setPrefs({ hobby: e.target.value })} placeholder="e.g. drawing" />
-            <datalist id="hobby-ideas">{HOBBY_IDEAS.map((h) => <option key={h} value={h} />)}</datalist>
-          </label>
+          <Hobbies prefs={prefs} setPrefs={setPrefs} />
           <button className="primary" onClick={make}>Suggest my goals</button>
         </div>
-      ) : (
+      ) : (<>
         <ul className="goals">
           {goals.map((g) => (
             <li key={g.id} className={goalDone(g) ? 'done' : ''}>
@@ -64,7 +138,8 @@ function Goals({ week, setWeek, data, level, prefs, setPrefs, today }) {
             </li>
           ))}
         </ul>
-      )}
+        <Hobbies prefs={prefs} setPrefs={setPrefs} onUse={useHobby} />
+      </>)}
     </section>
   )
 }
@@ -157,10 +232,10 @@ function BalancedDay({ prefs, setPrefs, level, tonightMinutes }) {
         <div className="sleep">
           <strong className="small">Fit it to my day</strong>
           <div className="fields">
-            <label>Bedtime<input type="time" value={prefs.bedtime} onChange={(e) => e.target.value && setPrefs({ bedtime: e.target.value })} /></label>
-            <label>Wake up<input type="time" value={prefs.wake} onChange={(e) => e.target.value && setPrefs({ wake: e.target.value })} /></label>
-            <label>School starts<input type="time" value={d.schoolStart} onChange={(e) => e.target.value && setDay({ schoolStart: e.target.value })} /></label>
-            <label>School ends<input type="time" value={d.schoolEnd} onChange={(e) => e.target.value && setDay({ schoolEnd: e.target.value })} /></label>
+            <label>Bedtime<TimeSelect label="Bedtime" value={prefs.bedtime} onChange={(t) => setPrefs({ bedtime: t })} /></label>
+            <label>Wake up<TimeSelect label="Wake up" value={prefs.wake} onChange={(t) => setPrefs({ wake: t })} /></label>
+            <label>School starts<TimeSelect label="School starts" value={d.schoolStart} onChange={(t) => setDay({ schoolStart: t })} /></label>
+            <label>School ends<TimeSelect label="School ends" value={d.schoolEnd} onChange={(t) => setDay({ schoolEnd: t })} /></label>
             <label>Sports or activities (hours)<input type="number" min="0" max="8" step="0.5" value={d.sports} onChange={(e) => setDay({ sports: e.target.value })} /></label>
             <label>Commute (hours)<input type="number" min="0" max="6" step="0.25" value={d.commute} onChange={(e) => setDay({ commute: e.target.value })} /></label>
             <label>Meals and getting ready (hours)<input type="number" min="0" max="6" step="0.25" value={d.meals} onChange={(e) => setDay({ meals: e.target.value })} /></label>
@@ -181,33 +256,25 @@ function BalancedDay({ prefs, setPrefs, level, tonightMinutes }) {
 }
 const earlier = (hhmm, hours) => { const [h, m] = hhmm.split(':').map(Number); const t = (h * 60 + m - Math.round(hours * 60) + 1440) % 1440; return `${String(Math.floor(t / 60)).padStart(2, '0')}:${String(t % 60).padStart(2, '0')}` }
 
-function Reflection({ week, setWeek, weeks, start, today }) {
+function Reflection({ week, setWeek, start, today }) {
   const [draft, setDraft] = useState(() => week.reflection ?? {})
   const [saved, setSaved] = useState(false)
-  const past = Object.entries(weeks).filter(([k, w]) => k < start && w.reflection?.savedAt).sort(([a], [b]) => b.localeCompare(a))
   const goalsDone = (week.goals ?? []).filter(goalDone).length
   return (
     <section className="box" id="reflect" aria-label="Weekly reflection">
       <h2>{isSunday(today) ? 'Look back on your week' : 'Weekly reflection (best on Sunday)'}</h2>
+      <p className="small">A few honest words about your week help you notice how much you're growing. There are no wrong answers.</p>
       <p className="hint small">Private: only you see this, and it stays on this device.{week.goals ? ` You finished ${goalsDone} of ${week.goals.length} goals this week.` : ''}</p>
       <form className="stack" onSubmit={(e) => { e.preventDefault(); setWeek((w) => ({ ...w, reflection: { ...draft, savedAt: today } })); setSaved(true) }}>
         {REFLECT.map(([id, q]) => (
-          <label key={id}>{q}<textarea rows="2" value={draft[id] ?? ''} maxLength={600} onChange={(e) => { setDraft({ ...draft, [id]: e.target.value }); setSaved(false) }} /></label>
+          <label key={id}><span><span aria-hidden="true">{REFLECT_ICONS[id]}</span> {q}</span><textarea rows="2" value={draft[id] ?? ''} maxLength={600} placeholder={REFLECT_HINTS[id]} onChange={(e) => { setDraft({ ...draft, [id]: e.target.value }); setSaved(false) }} /></label>
         ))}
         <div className="actions">
           <button className="primary" disabled={!REFLECT.some(([id]) => (draft[id] ?? '').trim())}>Save my reflection</button>
-          {saved && <span className="small" role="status">Saved ✓</span>}
+          {saved && <span className="small" role="status">Saved ✓ It's in My achievements.</span>}
         </div>
       </form>
-      {past.length > 0 && (
-        <details className="past-reflections"><summary className="small">Past weeks ({past.length})</summary>
-          {past.map(([k, w]) => (
-            <div key={k} className="past-week small"><strong>{weekLabel(k)}</strong>
-              {REFLECT.filter(([id]) => w.reflection[id]).map(([id, q]) => <p key={id}><em>{q}</em> {w.reflection[id]}</p>)}
-            </div>
-          ))}
-        </details>
-      )}
+      {saved && <p className="banner cheer" role="status">{encouragement(draft, goalsDone, (week.goals ?? []).length)}</p>}
     </section>
   )
 }

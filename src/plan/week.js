@@ -81,7 +81,12 @@ export const HELP_IDEAS = {
   middle: ['Invite a new classmate to join our lunch table', 'Help a younger student with reading', 'Help put away dinner without being asked', 'Join a school-organized cleanup'],
   high: ['Help a younger student with homework', 'Welcome a new classmate and show them around', 'Help at home without being asked', 'Volunteer at a school or community event (check with a parent or teacher first)'],
 }
-export const HOBBY_IDEAS = ['drawing', 'playing guitar', 'gardening', 'playing chess', 'a coding project', 'reading for fun', 'practicing a sport']
+export const HOBBY_IDEAS = ['drawing', 'playing guitar', 'gardening', 'playing chess', 'a coding project', 'reading for fun', 'practicing a sport', 'dancing', 'baking', 'photography', 'skateboarding', 'writing stories']
+// Hobbies the student writes in their own words: up to 8, each 2 to 40 characters.
+export const MAX_HOBBIES = 8
+export const cleanHobby = (text) => { const h = String(text ?? '').trim().replace(/\s+/g, ' '); return /^[\p{L}\p{N} &+.,'()/!-]{2,40}$/u.test(h) ? h : null }
+// The student's hobbies (older versions kept one, as prefs.hobby).
+export const hobbiesOf = (prefs = {}) => (Array.isArray(prefs.hobbies) ? prefs.hobbies : prefs.hobby?.trim() ? [prefs.hobby.trim()] : [])
 export const helpIdeas = (levelId) => HELP_IDEAS[levelId] ?? HELP_IDEAS.high
 
 // Suggested goals for the week, from the student's real work. They edit them as they like.
@@ -130,6 +135,41 @@ export function gradeProgress(scores, cls, target) {
 
 // The Sunday reflection. Private: it stays on the student's device.
 export const REFLECT = [['learned', 'What did you learn?'], ['helped', 'Who did you help?'], ['enjoyed', 'What did you enjoy?'], ['next', 'What will you try next week?']]
+export const REFLECT_ICONS = { learned: '📚', helped: '💛', enjoyed: '🎨', next: '🚀' }
+export const REFLECT_HINTS = {
+  learned: 'Big or small: a new idea, a skill, or something about yourself.',
+  helped: 'A friend, someone at home, a classmate… it all counts.',
+  enjoyed: 'A hobby, a moment with friends, a class you liked.',
+  next: 'One small thing you want to try or do better.',
+}
+// The first sentence of an answer, short enough to quote back.
+const quote = (text) => { const t = String(text ?? '').trim().split(/(?<=[.!?])\s/)[0].replace(/[.!?]+$/, ''); return t.length > 70 ? `${t.slice(0, 67).trim()}…` : t }
+// A warm, specific message for a saved reflection, from what the student wrote and the goals they finished.
+export function encouragement(reflection = {}, goalsDone = 0, goalsTotal = 0) {
+  const parts = []
+  if (goalsTotal && goalsDone === goalsTotal) parts.push(`🌟 Amazing week: you finished all ${goalsTotal} of your goals!`)
+  else if (goalsTotal && goalsDone * 2 >= goalsTotal) parts.push(`🌟 Great work: you finished ${goalsDone} of your ${goalsTotal} goals this week.`)
+  else if (goalsDone > 0) parts.push(`👏 Nice start: you finished ${goalsDone} goal${goalsDone > 1 ? 's' : ''}. Every step counts.`)
+  else parts.push('🌱 Taking time to look back is a great habit, and every week is a fresh start.')
+  if (reflection.learned?.trim()) parts.push(`You learned "${quote(reflection.learned)}": that's real progress.`)
+  if (reflection.helped?.trim()) parts.push(`Helping (${quote(reflection.helped)}) shows what a kind person you are.`)
+  if (reflection.enjoyed?.trim()) parts.push(`Keep making time for what you enjoy, like "${quote(reflection.enjoyed)}".`)
+  parts.push(reflection.next?.trim() ? `Next week you'll try "${quote(reflection.next)}". You've got this! 💪` : "You've got this! 💪")
+  return parts.join(' ')
+}
+
+// Everything the student has achieved: each saved weekly reflection (newest first, with its encouragement) and totals.
+export function achievements(data = {}, canDo = () => false, skillIds = []) {
+  const weeks = Object.entries(data.weeks ?? {}).filter(([, w]) => w.reflection?.savedAt).sort(([a], [b]) => b.localeCompare(a))
+    .map(([start, w]) => {
+      const goals = w.goals ?? [], done = goals.filter(goalDone).length
+      return { start, label: weekLabel(start), reflection: w.reflection, goalsDone: done, goalsTotal: goals.length, message: encouragement(w.reflection, done, goals.length) }
+    })
+  const goalsDone = Object.values(data.weeks ?? {}).reduce((n, w) => n + (w.goals ?? []).filter(goalDone).length, 0)
+  const skills = skillIds.filter((id) => canDo(data.lifeSkills ?? {}, id)).length
+  const gradeGoalsMet = Object.entries(data.gradeGoals ?? {}).filter(([cls, target]) => gradeProgress(data.scores ?? [], cls, target).status === 'met').length
+  return { weeks, totals: { reflections: weeks.length, goalsDone, skills, gradeGoalsMet } }
+}
 export const weekLabel = (start) => `${toDate(start).toLocaleDateString('en-US', { month: 'short', day: 'numeric' })} to ${toDate(addDays(start, 6)).toLocaleDateString('en-US', { month: 'short', day: 'numeric' })}`
 
 // A late practice or activity day: only work due by tomorrow stays tonight; flexible work moves to tomorrow.

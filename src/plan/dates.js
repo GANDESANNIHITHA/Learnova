@@ -30,7 +30,9 @@ export function timeRange12(hhmm, minutes) {
   const [s, sp] = start.split(' '), [, ep] = end.split(' ')
   return sp === ep ? `${s} – ${end}` : `${start} – ${end}`
 }
-// Half-hour choices for a start time, labelled on the 12-hour clock: [['17:00', '5:00 PM'], ...].
+// Every half hour of the day on the 12-hour clock (bedtime, wake-up and school times): [['00:00', '12:00 AM'], ...].
+export const DAY_TIMES = Array.from({ length: 48 }, (_, i) => toTime(i * 30)).map((t) => [t, clock12(t)])
+// Half-hour choices for a study start time, labelled on the 12-hour clock: [['17:00', '5:00 PM'], ...].
 export const TIME_CHOICES = Array.from({ length: 38 }, (_, i) => toTime(5 * 60 + i * 30)).map((t) => [t, clock12(t)])
 export const pretty = (key) => toDate(key).toLocaleDateString(undefined, { weekday: 'short', day: 'numeric', month: 'short', year: 'numeric' })
 export const duration = (min) => [Math.floor(min / 60) && `${Math.floor(min / 60)}h`, min % 60 && `${Math.round(min % 60)}m`].filter(Boolean).join(' ') || '0m'

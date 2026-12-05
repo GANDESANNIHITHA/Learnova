@@ -438,3 +438,17 @@ h1 { background: linear-gradient(135deg, var(--brand), var(--brand-2)); -webkit-
 .level-subjects .chip.own.new { animation: added 1.6s ease-out; } @keyframes added { 0% { box-shadow: 0 0 0 4px #34d39966; } 100% { box-shadow: 0 0 0 0 #34d39900; } }
 @media (prefers-reduced-motion: reduce) { .level-subjects .chip.own.new { animation: none; } }
 .class-added { margin: 0; color: #065f46; }
+/* My week: the week beside My achievements */
+.week-columns { display: grid; grid-template-columns: minmax(0, 1fr) minmax(260px, 340px); gap: 12px; align-items: start; }
+.week-main { display: flex; flex-direction: column; gap: 10px; min-width: 0; }
+.achievements { position: sticky; top: 0; display: flex; flex-direction: column; gap: 10px; background: linear-gradient(180deg, #fffbeb, var(--card) 160px); }
+.achievements h2 { margin: 0; font-size: 1.05rem; } .achievements h3 { margin: 4px 0 0; }
+.ach-stats { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 6px; }
+.ach-stat { display: flex; flex-direction: column; align-items: center; border: 1px solid var(--line); border-radius: 10px; padding: 6px; background: var(--card); }
+.ach-stat strong { font-size: 1.2rem; line-height: 1.2; } .ach-stat small { color: var(--muted); font-size: .72rem; text-align: center; }
+.ach-weeks { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 8px; }
+.ach-week { border: 1px solid var(--line); border-left: 4px solid #f59e0b; border-radius: 10px; padding: 8px 10px; background: var(--card); }
+.ach-week p { margin: 4px 0 0; } .ach-week-head { display: flex; justify-content: space-between; gap: 6px; align-items: center; }
+.ach-cheer { color: #92400e; font-size: .85rem; } .banner.cheer { background: #fffbeb; border: 1px solid #fde68a; }
+.hobbies { display: flex; flex-direction: column; gap: 6px; border-top: 1px solid var(--line); padding-top: 8px; margin-top: 4px; } .hobbies p { margin: 0; }
+@media (max-width: 900px) { .week-columns { grid-template-columns: 1fr; } .achievements { position: static; } }
