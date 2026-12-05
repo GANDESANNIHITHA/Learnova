@@ -17,10 +17,13 @@ import { dateKey } from './storage.js'
 import Planner, { DEFAULT_PREFS } from './Planner.jsx'
 import StudyCalendar from './StudyCalendar.jsx'
 import HistoryDialog from './HistoryDialog.jsx'
-import PlansDialog from './PlansDialog.jsx'
+import ProPage from './ProPage.jsx'
+import AdminPage from './AdminPage.jsx'
+import PortalPage from './PortalPage.jsx'
+import { activePass, proActive, readPro } from './pro.js'
 
 // One workspace per logged-in user, saved in this browser. App shows the sign-in screen to everyone else.
-export default function Workspace({ user, onLogout }) {
+export default function Workspace({ user, portal, onUsePortal, onLeavePortal, onLogout }) {
   const dataKey = `studymate.data.${user}`
   const [data, setData] = useState(() => {
     const saved = (dataKey && readJson(dataKey, null)) || {}
@@ -34,8 +37,9 @@ export default function Workspace({ user, onLogout }) {
   const [waking, setWaking] = useState({}) // chats whose question is waiting for the sleeping tutor to wake
   const [errors, setErrors] = useState({})
   const [showHistory, setShowHistory] = useState(false)
-  const [showPlans, setShowPlans] = useState(false)
   const [usage, setUsage] = useState(freeUsage)
+  const [pro, setPro] = useState(() => readPro(user)) // Applettek Pro: the request and, once approved, the pass
+  const isPro = proActive(pro)
   const [tab, setTab] = useState('today')
   const [newClass, setNewClass] = useState('')
   const [classNote, setClassNote] = useState('')
@@ -118,7 +122,7 @@ export default function Workspace({ user, onLogout }) {
     const files = attachments.map(({ name, type, size, thumb }) => ({ name, type, size, thumb }))
     if (!isRetry) addMessage(id, { role: 'user', text: clean, ...(files.length ? { files } : {}) })
     try {
-      const reply = await sendMessage(id, outgoing(clean, tutorLabel), { attachments, onWait: () => setWaking((w) => ({ ...w, [id]: true })) })
+      const reply = await sendMessage(id, outgoing(clean, tutorLabel), { attachments, pro: activePass(pro), onWait: () => setWaking((w) => ({ ...w, [id]: true })) })
       addMessage(id, { role: 'tutor', text: reply })
       if (!isOutOfSyllabus(reply)) studiedToday() // asking the tutor about the syllabus counts as a study day
     } catch (e) {
@@ -155,7 +159,7 @@ export default function Workspace({ user, onLogout }) {
   const practice = (id, context = '') => { setSkillFocus({ id, context, at: Date.now() }); setTab('skills') }
   async function coach(sessionId, ex, text) {
     try {
-      const reply = await sendMessage(sessionId, outgoing(text, `${tutorLabel}; life skills: ${ex.id}`))
+      const reply = await sendMessage(sessionId, outgoing(text, `${tutorLabel}; life skills: ${ex.id}`), { pro: activePass(pro) })
       if (!isOutOfSyllabus(reply)) studiedToday()
       return reply
     } finally { setUsage(freeUsage()) }
@@ -178,7 +182,8 @@ export default function Workspace({ user, onLogout }) {
 
   return (
     <div className="app">
-      <Header user={user} onNewChat={newChat} onLogout={onLogout} onHistory={() => setShowHistory(true)} />
+      <Header user={user} portal={portal} pro={isPro} onNewChat={newChat} onLogout={onLogout} onHistory={() => setShowHistory(true)}
+        onPro={() => setTab('pro')} onAdmin={() => setTab('admin')} onPortal={() => setTab('portal')} onLeavePortal={onLeavePortal} />
       <aside>
         <div className="panel">
           <label>Your level
@@ -243,6 +248,9 @@ export default function Workspace({ user, onLogout }) {
             </span>
           </div>
         ))}
+        {tab === 'pro' && <ProPage user={user} onChange={setPro} />}
+        {tab === 'admin' && <AdminPage />}
+        {tab === 'portal' && <PortalPage onUse={async (slug) => { await onUsePortal(slug).catch(() => {}); setTab('today') }} />}
         {tab === 'week' && <MyWeekView data={data} update={update} setPrefs={setPrefs} level={level} classes={classes} onAsk={ask} chatBusy={busy} />}
         {tab === 'skills' && <LifeSkillsView progress={data.lifeSkills} setProgress={(fn) => setData((d) => ({ ...d, lifeSkills: fn(d.lifeSkills ?? {}) }))} focus={skillFocus} coach={coach} onSchedule={addAssignment} level={level} />}
         {tab === 'plan' && <Planner key={focus?.at ?? 'plans'} focus={focus?.id} level={level} data={data} update={update} onAsk={ask} chatBusy={busy} />}
@@ -264,23 +272,23 @@ export default function Workspace({ user, onLogout }) {
           {error && (
             <div className="error" role="alert">
               <span>{error.message}</span>
-              {error.limited ? <button onClick={() => setShowPlans(true)}>See plans</button>
+              {error.limited ? <button onClick={() => setTab('pro')}>Get Applettek Pro</button>
                 : <button onClick={() => send(error.text, { isRetry: true, attachments: error.attachments })}>Try again</button>}
             </div>
           )}
           <div ref={bottom} />
         </div>
-        <Composer draft={draft} setDraft={setDraft} busy={busy} blocked={freeUsedUp(usage)} user={user}
+        <Composer draft={draft} setDraft={setDraft} busy={busy} blocked={freeUsedUp(usage) && !isPro} user={user}
           onSend={(text, attachments) => send(text, { attachments })} />
         <p className="note usage">
-          {freeUsedUp(usage) ? <><strong>Free questions used up.</strong> More at {atTime(usage.resetAt)}. </>
-            : usage ? <>Free plan: {usage.used} of {usage.limit} tutor questions used. </> : <>Free plan. </>}
-          <button type="button" className="link" onClick={() => setShowPlans(true)}>Upgrade</button>
+          {isPro ? <><strong>★ Applettek Pro:</strong> unlimited tutor questions until {new Date(pro.until).toLocaleDateString()}. </>
+            : freeUsedUp(usage) ? <><strong>Free questions used up.</strong> More at {atTime(usage.resetAt)}. </>
+              : usage ? <>Free plan: {usage.used} of {usage.limit} tutor questions used. </> : <>Free plan. </>}
+          {!isPro && <button type="button" className="link" onClick={() => setTab('pro')}>Get Applettek Pro</button>}
         </p>
         <p className="note">AI answers can be wrong. Confirm syllabus details with your school.</p>
         </>}
       </main>
-      {showPlans && <PlansDialog usage={usage} onClose={() => setShowPlans(false)} />}
       {showHistory && (
         <HistoryDialog chats={Object.values(data.chats)} currentId={currentId} onClose={() => setShowHistory(false)}
           onOpen={(id) => { setCurrentId(id); setTab('chat'); setShowHistory(false) }} onDelete={deleteChat} />

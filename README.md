@@ -68,12 +68,31 @@ The microphone button beside the question box records voice notes (up to 10 minu
 - The model is `gemini-3.8-flash` unless `GEMINI_MODEL` is set. If it is overloaded, out of quota or takes over 15 seconds, the backup `gemini-3.5-flash-lite` (`GEMINI_BACKUP_MODEL`) answers instead, and the main model is skipped for 5 minutes (30 after a used-up quota) so later answers stay fast. The website also wakes the sleeping Render tutor as soon as it opens. Google may use free-tier messages to improve its products.
 - Limits: 15 messages a minute per visitor, 400 a day in total, and only the listed websites. Chats are kept in memory for an hour.
 
-## Free plan and Premium
+## Free plan and Applettek Pro
 
 - Each visitor gets **40 AI tutor questions**. When they are used up, more come back **7 hours** after the last one. The planner, Improve low marks, calendar and voice notes stay unlimited.
 - The tutor server enforces it (`server/tutor.mjs`). Change it with `FREE_QUESTIONS` and `FREE_WAIT_HOURS` on Render or in `.env` (`FREE_QUESTIONS=0` turns the limit off). Only answered questions count.
 - The count is kept in a signed token in the browser, so it survives Render's free server sleeping or restarting. Clearing the browser's data starts a new count; stopping that needs real accounts on a server.
-- **Premium** (unlimited questions) shows as "coming soon": no payments are set up, so nothing can be bought yet. Adding them needs a payment provider account (for example Stripe) and real sign-in.
+
+### Applettek Pro by Zelle (`server/payments.mjs`, `src/ProPage.jsx`)
+
+- **Applettek Pro: $15 USD, one-time, 120 days** of full access with unlimited tutor questions. Change it with `PRO_PRICE_USD` and `PRO_DAYS`; the Zelle recipient is `ZELLE_ID` (847-722-4913).
+- Students open **★ Go Pro**, send the money by Zelle in their own bank's app, then enter the **sender name** and **Zelle reference**, and can add a **screenshot** of the payment. It shows **Pending verification**.
+- An admin opens **menu > Admin**, enters the admin key, finds the payment in the bank, and presses **Approve** (or **Reject** with a reason). The student's page then shows Pro is on, and the browser gets a signed Pro pass for 120 days that the tutor accepts. **Download for the tracking sheet** gives a CSV.
+- StudyMate never sees bank logins or card details, and needs no email service: the student's browser checks its own request. Pro is tied to the browser it was paid from.
+
+**Set these on Render (studymate-ui-tutor > Environment):**
+- `ADMIN_KEY`: a password of 12 or more characters for the admin screen. Without it, nobody can approve payments.
+- `DATABASE_URL`: a PostgreSQL database (for example a free one from Neon). Without it, pending payments and school portals are kept in memory and lost when the free server sleeps. The student's browser re-sends a lost pending request, and approved Pro passes keep working, but set it before taking real payments.
+- Optional: `RESEND_API_KEY`, `MAIL_FROM` and `ADMIN_EMAILS` to email admins about new payments and students about decisions.
+- Locally, add `ADMIN_KEY=...` to `.env`; payments and portals are kept in `.data/studymate.json`.
+
+### School portals (`server/portals.mjs`, `src/PortalPage.jsx`)
+
+- **Menu > School portal**: a school uploads its logo, name, tagline and two colours, and gets its own link (`…?portal=green-valley`). Students who open it see that branding on the sign-in screen and in the app, with "StudyMate by Applettek" underneath.
+- The school gets a private **edit key** to change its portal later; the admin key can change any portal.
+
+The email sign-in and "Continue with Yahoo" code another session started is kept in `../set-aside/` (outside the repository) until an email service is set up.
 
 ## Staying inside the syllabus
 

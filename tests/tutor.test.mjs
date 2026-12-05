@@ -87,7 +87,7 @@ test('refuses other websites, bad messages and other methods', () => withTutor({
   assert.equal((await post(msg('q'), { 'Content-Type': 'text/plain' })).status, 415)
   assert.equal((await fetch(url)).status, 405)
   const pre = await fetch(url, { method: 'OPTIONS', headers: { Origin: 'https://good.test' } })
-  assert.deepEqual([pre.status, pre.headers.get('access-control-allow-headers')], [204, 'content-type'])
+  assert.deepEqual([pre.status, pre.headers.get('access-control-allow-headers')], [204, 'content-type, authorization'])
   assert.equal(seen.length, 0)
 }))
 test('limits each visitor and the whole day', async () => {
@@ -181,7 +181,7 @@ test('free plan: answers are counted, then the visitor waits, then free question
   const r = await post(freeMsg('q', 'visitor-aaaa', token))
   assert.equal(r.status, 429)
   assert.equal(r.data.limited, true)
-  assert.match(r.data.error, /used your 3 free questions.*Premium/)
+  assert.match(r.data.error, /used your 3 free questions.*Applettek Pro/)
   assert.equal(seen.length, 3) // Gemini isn't asked once the free questions are used
   assert.equal((await post(freeMsg('q', 'visitor-bbbb'))).status, 200) // other visitors are not affected
   await new Promise((done) => setTimeout(done, 170))

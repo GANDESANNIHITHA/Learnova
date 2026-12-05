@@ -1,27 +1,29 @@
 import { defineConfig, loadEnv } from 'vite'
 import react from '@vitejs/plugin-react'
-import { createTutor, freePlan } from './server/tutor.mjs'
+import { createApp } from './server/app.mjs'
 
-// With a GEMINI_API_KEY line in .env, `npm run dev` also runs the tutor, so the chatbot works locally without n8n.
-// The key stays in the dev server: only names starting with VITE_ are ever put in the website.
-function localTutor(env) {
+// With a GEMINI_API_KEY line in .env, `npm run dev` also runs the StudyMate server at /api: the tutor, Applettek Pro
+// payments and school portals. Keys stay in the dev server: only names starting with VITE_ are ever put in the website.
+// Locally, payments and portals are kept in .data/studymate.json. Add ADMIN_KEY=<12+ characters> to .env to try the admin screen.
+function localServer(env) {
   const key = env.GEMINI_API_KEY?.trim()
-  const local = key !== undefined // an empty key still uses the local tutor, which says the key is missing
+  const local = key !== undefined // an empty key still runs the local server, which says the key is missing
   return {
-    name: 'local-tutor',
+    name: 'studymate-server',
     apply: 'serve',
     config: () => (local ? { define: { 'import.meta.env.VITE_CHAT_URL': JSON.stringify('/api/chat') } } : {}),
-    configureServer(server) {
+    async configureServer(server) {
       if (!local) return
-      server.middlewares.use('/api/chat', createTutor({
-        apiKey: key, ...freePlan(env), model: env.GEMINI_MODEL || undefined, backupModel: env.GEMINI_BACKUP_MODEL || undefined, baseUrl: env.GEMINI_BASE_URL || undefined,
+      const app = await createApp({ APP_URL: 'http://localhost:5173/', ...env }, {
         allowOrigin: (o) => /^http:\/\/(localhost|127\.0\.0\.1)(:\d+)?$/.test(o),
-      }))
-      if (key) server.config.logger.info('  Tutor: running locally with Gemini')
+        devCodes: true, dataFile: '.data/studymate.json', log: { info: (m) => server.config.logger.info(m), warn: (m) => server.config.logger.warn(m), error: (...m) => server.config.logger.error(m.join(' ')) },
+      })
+      server.middlewares.use('/api', app)
+      if (key) server.config.logger.info('  StudyMate server: running locally at /api (tutor, payments, portals)')
       else server.config.logger.warn('  Tutor: GEMINI_API_KEY is empty in .env, so the chatbot cannot answer yet')
     },
   }
 }
 
 // Relative base so the build works at https://<user>.github.io/studymate-ui/ as well as at a domain root.
-export default defineConfig(({ mode }) => ({ base: './', plugins: [react(), localTutor(loadEnv(mode, process.cwd(), ''))] }))
+export default defineConfig(({ mode }) => ({ base: './', plugins: [react(), localServer(loadEnv(mode, process.cwd(), ''))] }))

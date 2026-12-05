@@ -1,4 +1,5 @@
-# Render Blueprint: hosts the website and the AI tutor, and redeploys both on every push to main.
+# Render Blueprint: hosts the website and the StudyMate server (AI tutor, Applettek Pro payments, school portals),
+# and redeploys both on every push to main.
 services:
   - type: web
     name: studymate-ui-live
@@ -20,7 +21,7 @@ services:
     plan: free # sleeps after about 15 quiet minutes; the next question then takes up to a minute
     branch: main
     autoDeployTrigger: commit
-    buildCommand: echo "nothing to build"
+    buildCommand: npm ci --omit=dev # installs pg, used when DATABASE_URL is set
     startCommand: node server/index.mjs
     healthCheckPath: /health
     envVars:
@@ -33,3 +34,14 @@ services:
         value: "1"
       - key: ALLOWED_ORIGINS
         value: https://gandesannihitha.github.io,https://studymate-ui-live.onrender.com
+      - key: APP_URL
+        value: https://studymate-ui-live.onrender.com/
+      - key: ZELLE_ID
+        value: 847-722-4913
+      # Set these yourself in the Render dashboard (Environment): Render does not ask for them on an existing Blueprint.
+      # ADMIN_KEY     a password of 12+ characters for the admin screen, where payments are approved
+      # DATABASE_URL  a PostgreSQL database (for example a free one from Neon), so payments and portals are kept
+      - key: ADMIN_KEY
+        sync: false
+      - key: DATABASE_URL
+        sync: false

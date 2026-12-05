@@ -65,7 +65,7 @@ export function freePlan(env) {
 
 export function createTutor({
   apiKey = '', model = 'gemini-3.8-flash', backupModel = 'gemini-3.5-flash-lite', baseUrl = 'https://generativelanguage.googleapis.com', allowOrigin = () => false,
-  perMinute = 15, perDay = 400, freeQuestions = 40, freeWaitMs = 7 * 3600000, trustProxy = false, timeoutMs = 75000, attemptMs = 15000, retryMs = 1000, busyRestMs = 5 * 60000, quotaRestMs = 30 * 60000, log = console,
+  perMinute = 15, perDay = 400, freeQuestions = 40, freeWaitMs = 7 * 3600000, trustProxy = false, timeoutMs = 75000, attemptMs = 15000, retryMs = 1000, busyRestMs = 5 * 60000, quotaRestMs = 30 * 60000, accountOf = async () => null, log = console,
 } = {}) {
   const sessions = new Map(), visitors = new Map()
   let day = '', used = 0
@@ -184,7 +184,8 @@ export function createTutor({
     return { text: replyText(data) }
   }
 
-  async function answer(body, ip) {
+  // `account`: { email, premium } for an Applettek Pro student (see app.mjs), or null. Pro has no free-question limit.
+  async function answer(body, ip, account = null) {
     if (body?.action === 'transcribe') return transcribe(body, ip)
     const { sessionId, chatInput } = body ?? {}
     if (typeof chatInput !== 'string' || !chatInput.trim()) throw new TutorError(400, 'The message is empty.')
@@ -193,12 +194,13 @@ export function createTutor({
     const files = attachmentContent(body.attachments)
     if (!apiKey) throw new TutorError(503, 'The tutor has no Gemini key yet. Add GEMINI_API_KEY.')
     const now = Date.now()
-    const visitor = typeof body.visitorId === 'string' && /^[\w-]{8,80}$/.test(body.visitorId) ? body.visitorId : `ip-${ip}`
-    const free = freeQuestions > 0 && readUsage(body.usage, visitor, now)
+    // Signed-in students are counted by account, so clearing the browser doesn't reset their free questions.
+    const visitor = account ? `user-${account.email}` : typeof body.visitorId === 'string' && /^[\w-]{8,80}$/.test(body.visitorId) ? body.visitorId : `ip-${ip}`
+    const free = !account?.premium && freeQuestions > 0 && readUsage(body.usage, visitor, now)
     if (free && free.used >= freeQuestions) {
       free.resetAt ||= now + freeWaitMs
       const hours = Math.max(1, Math.ceil((free.resetAt - now) / 3600000))
-      throw new TutorError(429, `You have used your ${freeQuestions} free questions. More free questions in about ${hours} hour${hours > 1 ? 's' : ''}. Premium, with unlimited questions, is coming soon.`, { limited: true, usage: saveUsage(visitor, free) })
+      throw new TutorError(429, `You have used your ${freeQuestions} free questions. More free questions in about ${hours} hour${hours > 1 ? 's' : ''}. Applettek Pro gives unlimited questions.`, { limited: true, usage: saveUsage(visitor, free) })
     }
     // Questions outside the syllabus that are refused without asking Gemini: not counted, and not remembered.
     const ctx = studentContext(chatInput), isTimetable = /^\s*timetable:/i.test(chatInput)
@@ -219,7 +221,7 @@ export function createTutor({
     // Gemini asks for its own steps to be sent back unchanged.
     remember(sessionId, [...past, { model: name, question, steps: data.steps }])
     const output = data.status === 'incomplete' ? `${text}\n\n*(The answer was cut short. Ask me to continue.)*` : text
-    if (!free) return { output }
+    if (!free) return { output, ...(account?.premium ? { premium: true } : {}) }
     if (!isOutOfSyllabus(output)) free.used++ // only answered questions are counted
     if (free.used >= freeQuestions) free.resetAt = Date.now() + freeWaitMs
     return { output, usage: saveUsage(visitor, free) }
@@ -246,7 +248,7 @@ export function createTutor({
       if (res.headersSent) return
       res.writeHead(status, {
         'Content-Type': 'application/json; charset=utf-8', 'Cache-Control': 'no-store', 'X-Content-Type-Options': 'nosniff', Vary: 'Origin',
-        ...(origin && allowed ? { 'Access-Control-Allow-Origin': origin, 'Access-Control-Allow-Headers': 'content-type', 'Access-Control-Allow-Methods': 'POST, OPTIONS', 'Access-Control-Max-Age': '600' } : {}),
+        ...(origin && allowed ? { 'Access-Control-Allow-Origin': origin, 'Access-Control-Allow-Headers': 'content-type, authorization', 'Access-Control-Allow-Methods': 'POST, OPTIONS', 'Access-Control-Max-Age': '600' } : {}),
       })
       res.end(body ? JSON.stringify(body) : undefined)
     }
@@ -257,7 +259,8 @@ export function createTutor({
       if (!/^application\/json\b/i.test(req.headers['content-type'] ?? '')) throw new TutorError(415, 'Send the message as JSON.')
       // Visitors can add to x-forwarded-for themselves, so prefer the address the host's network reports.
       const forwarded = trustProxy && String(req.headers['cf-connecting-ip'] ?? req.headers['x-forwarded-for'] ?? '').split(',')[0].trim()
-      send(200, await answer(await readBody(req), forwarded || req.socket.remoteAddress))
+      const body = await readBody(req)
+      send(200, await answer(body, forwarded || req.socket.remoteAddress, await accountOf(req, body)))
     } catch (e) {
       if (!(e instanceof TutorError)) log.error('[tutor]', e)
       send(e.status ?? 500, { tutor: true, error: e instanceof TutorError ? e.message : 'The tutor had an unexpected problem.', ...(e instanceof TutorError ? e.extra : {}) })

@@ -200,7 +200,7 @@ test('28. the app keeps the free count, sends it back, and explains when free qu
   assert.equal(got[0].body.usage, 'token-1')
   const resetAt = Date.now() + 3 * 3600000
   await assert.rejects(ask(json({ tutor: true, error: 'x', limited: true, usage: { ...usage, token: 'token-2', used: 40, resetAt } }, 429)),
-    (e) => e.limited === true && /used your 40 free questions\. More free questions at .+\. Premium/.test(e.message))
+    (e) => e.limited === true && /used your 40 free questions\. More free questions at .+\. Applettek Pro/.test(e.message))
   assert.equal(api.freeUsedUp(api.freeUsage()), true)
   assert.equal(api.freeUsedUp({ used: 40, limit: 40, resetAt: Date.now() - 1 }), false)
 })

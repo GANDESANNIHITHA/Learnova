@@ -3,7 +3,8 @@ import { logIn, signUp } from './auth.js'
 import logo from './assets/applettek-logo.png'
 
 // The only screen people see until they log in or create an account.
-export default function SignIn({ onDone }) {
+// With a school portal, the school's logo and name are shown, with StudyMate by Applettek underneath.
+export default function SignIn({ onDone, portal }) {
   const [creating, setCreating] = useState(false)
   const [username, setUsername] = useState('')
   const [password, setPassword] = useState('')
@@ -22,8 +23,8 @@ export default function SignIn({ onDone }) {
     <div className="signin">
       <section className="signin-intro">
         <div className="brand">
-          <span className="logo-badge"><img src={logo} alt="Applettek" /></span>
-          <span><strong>StudyMate</strong><small>by Applettek · AI study tutor</small></span>
+          <span className="logo-badge"><img src={portal?.logo || logo} alt={portal?.name ?? 'Applettek'} /></span>
+          <span><strong>{portal?.name ?? 'StudyMate'}</strong><small>{portal ? `${portal.tagline ? `${portal.tagline} · ` : ''}StudyMate by Applettek` : 'by Applettek · AI study tutor'}</small></span>
         </div>
         <div className="signin-pitch">
           <h1>Your AI tutor from kindergarten to master's</h1>
@@ -35,7 +36,7 @@ export default function SignIn({ onDone }) {
         </div>
       </section>
       <form className="signin-card stack" onSubmit={submit}>
-        <img className="card-logo" src={logo} alt="Applettek" />
+        <img className="card-logo" src={portal?.logo || logo} alt={portal?.name ?? 'Applettek'} />
         <h2>{creating ? 'Create your account' : 'Log in to StudyMate'}</h2>
         <p className="hint small">{creating ? 'It takes a few seconds.' : 'Log in to use StudyMate.'}</p>
         <label>Username

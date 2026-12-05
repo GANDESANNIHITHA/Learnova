@@ -46,6 +46,23 @@ const dataUrl = (blob) => new Promise((resolve, reject) => {
   reader.readAsDataURL(blob)
 })
 
+// A picture as a data: URL no longer than `maxChars`, for a payment screenshot or a school logo.
+// A small PNG, JPG or WebP is kept as it is (so a logo keeps its see-through background); bigger ones are made smaller.
+export async function pictureDataUrl(file, { side = 1200, maxChars = 650000 } = {}) {
+  const type = fileType(file.name, file.type)
+  if (!type || !isPhoto(type)) throw new Error('Choose a picture: PNG, JPG or WebP.')
+  if (['image/png', 'image/jpeg', 'image/webp'].includes(type) && file.size * 1.37 < maxChars) {
+    const url = await dataUrl(file)
+    if (url.length <= maxChars) return url
+  }
+  for (const [s, q] of [[side, 0.82], [side, 0.65], [Math.round(side * 0.75), 0.6], [Math.round(side / 2), 0.55]]) {
+    let url
+    try { url = await dataUrl(await shrink(file, s, q)) } catch { throw new Error('This picture could not be opened. Try a PNG or JPG.') }
+    if (url.length <= maxChars) return url
+  }
+  throw new Error('This picture is too big, even after making it smaller. Try a smaller one.')
+}
+
 // Ready to send: { id, name, type, size, data (base64), thumb (small picture for photos, kept with the chat) }.
 export async function prepareFile(file) {
   const type = fileType(file.name, file.type)

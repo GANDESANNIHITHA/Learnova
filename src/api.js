@@ -65,7 +65,7 @@ async function postOnce(body, timeout) {
     try { data = JSON.parse(text) } catch { data = undefined }
     if (typeof data?.usage?.token === 'string') write(USAGE, JSON.stringify(data.usage))
     if (!res.ok && data?.limited && data.usage?.resetAt) {
-      const e = new Error(`You've used your ${data.usage.limit} free questions. More free questions at ${atTime(data.usage.resetAt)}. Premium, with unlimited questions, is coming soon.`)
+      const e = new Error(`You've used your ${data.usage.limit} free questions. More free questions at ${atTime(data.usage.resetAt)}. Applettek Pro gives unlimited questions.`)
       e.limited = true
       throw e
     }
@@ -103,10 +103,11 @@ export async function transcribeAudio(blob, { timeout = 60000, onWait } = {}) {
 
 // `attachments`: photos and files from prepareFile(), as [{ name, type, data }].
 // `onWait(attempt)`: the tutor is waking up and the question will be sent again (to tell the student).
-export async function sendMessage(sessionId, chatInput, { timeout = 90000, attachments = [], onWait, wakeDelays } = {}) {
+// `pro`: the student's Applettek Pro pass (see pro.js); with it the tutor doesn't count free questions.
+export async function sendMessage(sessionId, chatInput, { timeout = 90000, attachments = [], pro = null, onWait, wakeDelays } = {}) {
   const token = readJson(USAGE, null)?.token
   const files = attachments.map(({ name, type, data }) => ({ name, type, data }))
-  const data = await post({ action: 'sendMessage', sessionId, chatInput, visitorId: visitorId(), ...(token ? { usage: token } : {}), ...(files.length ? { attachments: files } : {}) }, timeout, { onWait, wakeDelays })
+  const data = await post({ action: 'sendMessage', sessionId, chatInput, visitorId: visitorId(), ...(token ? { usage: token } : {}), ...(files.length ? { attachments: files } : {}), ...(pro ? { pro } : {}) }, timeout, { onWait, wakeDelays })
   const item = Array.isArray(data) ? data[0] : data
   const reply = [item?.output, item?.text].find((r) => r != null && r !== '')
   if (reply !== undefined && typeof reply !== 'string') throw new Error('The tutor sent an answer that could not be read. Please try again.')
