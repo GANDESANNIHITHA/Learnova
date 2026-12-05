@@ -202,7 +202,7 @@ export function teacherMessage({ cls, from, to, items, name = '' }) {
   const fmt = (k) => toDate(k).toLocaleDateString('en-US', { weekday: 'long', month: 'long', day: 'numeric' }) // written for a US teacher
   const when = !to || to === from ? `on ${fmt(from)}` : `from ${fmt(from)} to ${fmt(to)}`
   const list = items.length ? `\n\nHere is what I think I missed:\n${items.map((i) => `- ${i.title}`).join('\n')}` : ''
-  return `Dear ${cls ? `${cls} teacher` : 'teacher'},\n\nI was absent ${when}, and I want to catch up. Could you tell me which assignments from those days are required, and when they are due?${list}\n\nIs there anything else I should do, such as notes to copy or a quiz to make up?\n\nThank you,\n${name || '[your name]'}`
+  return `Dear ${cls ? `${cls} teacher` : 'teacher'},\n\nI was absent ${when}, and I want to catch up. Could you tell me which assignments from those days are required, and when they are due? If any are already late, can I still turn them in?${list}\n\nIs there anything else I should do, such as notes to copy or a quiz to make up?\n\nThank you,\n${name || '[your name]'}`
 }
 
 /* ---- questions for the tutor ---- */
@@ -210,3 +210,42 @@ export function teacherMessage({ cls, from, to, items, name = '' }) {
 export const stuckPrompt = (a, problem = '') => `I'm stuck on my ${a.cls ? `${a.cls} ` : ''}${KINDS[a.kind].toLowerCase()}: "${a.title}".${problem.trim() ? ` The problem is: ${problem.trim()}` : ''} Explain only the first step, with a hint, then ask me to try the next step myself. Don't give me the full answer yet: wait for my try.`
 export const directionsPrompt = (a, text) => `Here are the directions for my ${a.cls ? `${a.cls} ` : ''}${KINDS[a.kind].toLowerCase()} "${a.title}":\n\n${text.trim()}\n\nExplain what I have to do in plain language, as short numbered steps. If there is a rubric, turn it into a checklist. Then give me a hint for the first step and let me try it before you explain more. Don't do the assignment for me.`
 export const testPrompt = (a) => `Quiz me for my ${a.cls ? `${a.cls} ` : ''}${KINDS[a.kind].toLowerCase()} "${a.title}", one question at a time. After each answer, tell me if I was right and explain briefly. Start easy, then get harder.`
+
+/* ---- "I'm behind. Where do I start?" ---- */
+// About how long each kind of work takes, when the student hasn't said.
+export const ESTIMATE = { homework: 30, reading: 20, quiz: 20, test: 45, project: 60, essay: 60, presentation: 45, other: 30 }
+export const estimate = (a) => Number(a.minutes) || ESTIMATE[a.kind] || 30
+
+// A day-by-day catch-up plan that fits the minutes the student has each day. Late work comes first, then the
+// soonest deadline; work without a known due date goes after anything due in the next two days.
+// Returns { days: [{ date, items: [{ id, title, cls, minutes, part }] }], items: [{ ...a, minutes, finish, late, tight }] }.
+// `late`: already past its due date (ask if it can still be turned in); `tight`: the plan finishes after the due date.
+export function catchUpSchedule(work, today, minutesPerDay, { maxDays = 14 } = {}) {
+  const perDay = Math.max(10, Math.round(Number(minutesPerDay) || 0))
+  const sortKey = (a) => (a.due ? (a.due < today ? `0${a.due}` : `1${a.due}`) : `1${addDays(today, 2)}~`)
+  const queue = work.filter((a) => !a.done).map((a) => ({ ...a, left: estimate(a), minutes: estimate(a) })).sort((x, y) => sortKey(x).localeCompare(sortKey(y)))
+  const days = [], finish = new Map()
+  for (let d = 0; d < maxDays && queue.some((q) => q.left > 0); d++) {
+    const date = addDays(today, d)
+    let room = perDay
+    const items = []
+    for (const q of queue) {
+      if (room < 5) break
+      if (q.left <= 0) continue
+      const take = Math.min(q.left, room)
+      const total = q.minutes
+      items.push({ id: q.id, title: q.title, cls: q.cls, minutes: take, part: take < total ? (q.left === total ? 'start' : take === q.left ? 'finish' : 'continue') : 'all' })
+      q.left -= take; room -= take
+      if (q.left <= 0) finish.set(q.id, date)
+    }
+    days.push({ date, items })
+  }
+  return {
+    days,
+    items: queue.map((q) => ({ ...q, finish: finish.get(q.id) ?? null, late: !!q.due && q.due < today, tight: !!q.due && q.due >= today && (finish.get(q.id) ?? '9999') > q.due })),
+  }
+}
+
+/* ---- "I don't understand this." ---- */
+// Finds the missing step first (it may be an earlier skill, like fractions before algebra), then a hint, then practice.
+export const gapPrompt = (topic, cls = '') => `I don't understand this${cls ? ` in ${cls}` : ''}: ${topic.trim()}\n\nFirst, find the step I'm missing: ask me one quick question at a time to check what I already know. If the problem is an earlier skill (for example fractions before algebra), tell me, and start there. Then give me a hint, and one practice problem to try. Check my answer before you explain more.`

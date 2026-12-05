@@ -1,10 +1,11 @@
 import { useEffect, useState } from 'react'
 import { dateKey, newSessionId } from './storage.js'
 import {
-  DIFFICULTY, GROUPS, KINDS, catchUpPlan, directionsPrompt, dueGroup, dueLabel, dueList, dueText, isBig, milestones, missedFromLast,
-  nextAction, parsePasted, planTonight, rubricChecklist, stuckPrompt, teacherMessage, testPrompt,
+  DIFFICULTY, GROUPS, KINDS, directionsPrompt, dueGroup, dueLabel, dueList, dueText, isBig, milestones, missedFromLast,
+  nextAction, parsePasted, planTonight, rubricChecklist, stuckPrompt, testPrompt,
 } from './plan/assignments.js'
 import { rehearsals } from './lifeSkills.js'
+import StartHere from './StartHere.jsx'
 
 // Today: what's due, what to work on first tonight, and how to get unstuck.
 // "I'm stuck": the student types the problem (or switches to Chat to add a photo), and the tutor explains only the first step.
@@ -78,6 +79,8 @@ export default function TodayView({ data, update, setPrefs, level, classes, onAs
         </div>
       )}
 
+      <StartHere today={today} classes={classes} assignments={assignments} minutes={minutes} user={user} onAdd={add} onAsk={onAsk} onPractice={onPractice} chatBusy={chatBusy} />
+
       <section className="box tonight" aria-label="Tonight's plan">
         <div className="tonight-head">
           <h2>What to work on tonight</h2>
@@ -128,7 +131,6 @@ export default function TodayView({ data, update, setPrefs, level, classes, onAs
       <AddAssignments today={today} classes={classes} onAdd={add} />
       <DueList assignments={assignments} today={today} change={change} onAsk={onAsk} onDraft={onDraft} onPractice={onPractice} chatBusy={chatBusy}
         onRemove={(id) => update((d) => ({ assignments: (d.assignments ?? []).filter((a) => a.id !== id) }))} onDone={onStudied} />
-      <AbsenceHelper today={today} classes={classes} user={user} onAdd={add} />
     </div>
   )
 }
@@ -288,58 +290,5 @@ function Assignment({ a, today, change, onAsk, onDraft, onPractice, chatBusy, on
         </div>
       )}
     </li>
-  )
-}
-
-function AbsenceHelper({ today, classes, user, onAdd }) {
-  const [from, setFrom] = useState(today)
-  const [to, setTo] = useState(today)
-  const [text, setText] = useState('')
-  const [result, setResult] = useState(null)
-  const [copied, setCopied] = useState('')
-  function make(e) {
-    e.preventDefault()
-    const missed = parsePasted(text, today, classes).map((m) => ({ ...m, due: null }))
-    const plan = catchUpPlan(missed, today)
-    const byClass = [...new Set(plan.map((p) => p.cls))]
-    setResult({ plan, messages: (byClass.length ? byClass : ['']).map((cls) => ({ cls, text: teacherMessage({ cls, from, to, items: plan.filter((p) => p.cls === cls), name: user }) })) })
-  }
-  async function copy(m) {
-    try { await navigator.clipboard.writeText(m.text); setCopied(m.cls) } catch { setCopied('') }
-  }
-  return (
-    <details className="box absence">
-      <summary>I was absent: help me catch up</summary>
-      <form className="stack" onSubmit={make}>
-        <div className="fields">
-          <label>Absent from<input type="date" value={from} max={today} onChange={(e) => setFrom(e.target.value)} /></label>
-          <label>To<input type="date" value={to} min={from} max={today} onChange={(e) => setTo(e.target.value)} /></label>
-        </div>
-        <label>What did you miss? One per line (leave blank if you don't know yet)
-          <textarea rows="3" value={text} onChange={(e) => setText(e.target.value)} placeholder={'math worksheet 5.3\nscience lab report\nEnglish reading chapter 7'} />
-        </label>
-        <button className="primary">Make my catch-up plan</button>
-      </form>
-      {result && (
-        <div className="stack">
-          {result.plan.length > 0 && (
-            <>
-              <strong className="small">Catch-up plan: one a day, so it doesn't pile up</strong>
-              <ul className="steps small">{result.plan.map((p, i) => <li key={i}>{dueLabel(p.due, today)}: {p.cls ? `${p.cls}: ` : ''}{p.title}</li>)}</ul>
-              <div className="actions"><button className="primary" onClick={() => { onAdd(result.plan); setResult({ ...result, plan: [], added: true }) }}>Add to my assignments</button></div>
-            </>
-          )}
-          {result.added && <p className="small" role="status">Added. The dates are placeholders until your teachers confirm them.</p>}
-          <strong className="small">Message to send your teacher{result.messages.length > 1 ? 's' : ''}</strong>
-          {result.messages.map((m) => (
-            <div key={m.cls} className="teacher-message">
-              <textarea rows="9" readOnly value={m.text} aria-label={`Message to ${m.cls || 'your'} teacher`} />
-              <div className="actions"><button onClick={() => copy(m)}>{copied === m.cls ? 'Copied ✓' : 'Copy message'}</button></div>
-            </div>
-          ))}
-          <p className="hint small">Check the message, add your teacher's name, then send it by email or your school portal.</p>
-        </div>
-      )}
-    </details>
   )
 }
