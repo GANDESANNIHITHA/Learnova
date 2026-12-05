@@ -31,7 +31,7 @@ export default function Message({ role, text: saved, files }) {
       <div className="bubble syllabus-alert">
         <p className="alert-title"><span aria-hidden="true">⚠️</span> Out of syllabus</p>
         <p>{text}</p>
-        <p className="small">Reminder: StudyMate only answers questions from your own grade's subjects and topics.</p>
+        <p className="small">Reminder: Learnova only answers questions from your own grade's subjects and topics.</p>
       </div>
     </div>
   )

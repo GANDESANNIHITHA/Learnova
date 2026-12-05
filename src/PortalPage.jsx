@@ -6,7 +6,7 @@ import applettek from './assets/applettek-logo.png'
 
 const EMPTY = { slug: '', name: '', tagline: '', logo: '', primary: '#4f46e5', accent: '#7c3aed' }
 
-// For schools and coaching centres: make your own StudyMate portal with your logo, name and colours,
+// For schools and coaching centres: make your own Learnova portal with your logo, name and colours,
 // then share its link with your students.
 export default function PortalPage({ onUse }) {
   const [form, setForm] = useState(EMPTY)
@@ -31,7 +31,7 @@ export default function PortalPage({ onUse }) {
       const { slug, ...fields } = form
       if (editing) {
         const p = (await updatePortal({ slug: editing.slug, editKey: editing.editKey, ...fields })).portal
-        setNote(`Saved. Students using ${p.name}'s link see the changes next time they open StudyMate.`)
+        setNote(`Saved. Students using ${p.name}'s link see the changes next time they open Learnova.`)
       } else {
         const out = await createPortal({ slug: slug.trim().toLowerCase(), ...fields })
         keepMyPortal(out.portal.slug, out.editKey)
@@ -53,7 +53,7 @@ export default function PortalPage({ onUse }) {
   return (
     <div className="portal-page">
       <div className="portal-intro">
-        <h2>{editing ? `Edit ${form.name || 'your'} portal` : 'Your school\'s own StudyMate portal'}</h2>
+        <h2>{editing ? `Edit ${form.name || 'your'} portal` : 'Your school\'s own Learnova portal'}</h2>
         <p className="hint">Upload your school's logo, choose its colours, and share your own link. Your students see your branding when they sign in and study.</p>
       </div>
       {mine.length > 0 && !editing && (
@@ -91,7 +91,7 @@ export default function PortalPage({ onUse }) {
           <div className="preview-panel">
             <div className="brand">
               <span className="logo-badge"><img src={form.logo || applettek} alt="" /></span>
-              <span><strong>{form.name || 'Your school'}</strong><small>{form.tagline || 'StudyMate by Applettek'}</small></span>
+              <span><strong>{form.name || 'Your school'}</strong><small>{form.tagline || 'Learnova by Applettek'}</small></span>
             </div>
             <p className="preview-title">Your AI tutor from kindergarten to master's</p>
             <span className="preview-button">Log in</span>

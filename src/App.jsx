@@ -6,12 +6,12 @@ import { applyPortal, chosenSlug, forgetPortal, rememberPortal, savedPortal } fr
 import Workspace from './Workspace.jsx'
 import SignIn from './SignIn.jsx'
 
-// Only logged-in people can use StudyMate; everyone else sees the sign-in screen.
+// Only logged-in people can use Learnova; everyone else sees the sign-in screen.
 // A school portal link (?portal=green-valley) shows that school's logo, name and colours.
 export default function App() {
   const [user, setUser] = useState(currentUser)
   const [portal, setPortal] = useState(() => { const s = savedPortal(); return s?.slug && s.slug === chosenSlug() ? s : null })
-  // The hosted tutor starts waking while people log in, and is kept awake while StudyMate is open and in view.
+  // The hosted tutor starts waking while people log in, and is kept awake while Learnova is open and in view.
   useEffect(() => {
     wakeTutor()
     const timer = setInterval(() => { if (!document.hidden) wakeTutor() }, 10 * 60000)

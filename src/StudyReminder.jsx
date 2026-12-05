@@ -6,7 +6,7 @@ import { studyNudge } from './plan/habits.js'
 export const DEFAULT_DAILY = { on: false, time: '18:00' }
 const canNotify = () => typeof Notification !== 'undefined'
 
-// Shown when a student opens StudyMate: their streak, today's plan, and a nudge to study regularly.
+// Shown when a student opens Learnova: their streak, today's plan, and a nudge to study regularly.
 // `prefs` and `setPrefs` belong to the logged-in student, so each account keeps its own reminder.
 export default function StudyReminder({ data, today, prefs, setPrefs, onPlan, onStudied }) {
   const [settings, setSettings] = useState(false)
@@ -21,12 +21,12 @@ export default function StudyReminder({ data, today, prefs, setPrefs, onPlan, on
     if (!canNotify()) { setPrefs({ daily: { ...daily, on: true } }); return setMessage('This browser can\'t show notifications. Add the reminder to your calendar below instead.') }
     const answer = Notification.permission === 'default' ? await Notification.requestPermission() : Notification.permission
     setPrefs({ daily: { ...daily, on: true } })
-    setMessage(answer === 'granted' ? `Done. While StudyMate is open, you'll get a reminder at ${clock12(daily.time)} on days you haven't studied yet.`
-      : 'Notifications are blocked in this browser, so the reminder shows here instead. To get one even when StudyMate is closed, add it to your calendar below.')
+    setMessage(answer === 'granted' ? `Done. While Learnova is open, you'll get a reminder at ${clock12(daily.time)} on days you haven't studied yet.`
+      : 'Notifications are blocked in this browser, so the reminder shows here instead. To get one even when Learnova is closed, add it to your calendar below.')
   }
   function download() {
-    const url = URL.createObjectURL(new File([dailyIcs(daily.time, today)], 'studymate-daily-reminder.ics', { type: 'text/calendar' }))
-    const a = Object.assign(document.createElement('a'), { href: url, download: 'studymate-daily-reminder.ics' })
+    const url = URL.createObjectURL(new File([dailyIcs(daily.time, today)], 'learnova-daily-reminder.ics', { type: 'text/calendar' }))
+    const a = Object.assign(document.createElement('a'), { href: url, download: 'learnova-daily-reminder.ics' })
     a.click(); setTimeout(() => URL.revokeObjectURL(url), 1000)
   }
 
@@ -59,7 +59,7 @@ export default function StudyReminder({ data, today, prefs, setPrefs, onPlan, on
             {!TIME_CHOICES.some(([t]) => t === daily.time) && <option value={daily.time}>{clock12(daily.time)}</option>}
             {TIME_CHOICES.map(([t, label]) => <option key={t} value={t}>{label}</option>)}
           </select>
-          <p className="hint small">Browser reminders only work while StudyMate is open. For a reminder even when it's closed, add it to your phone or computer calendar:</p>
+          <p className="hint small">Browser reminders only work while Learnova is open. For a reminder even when it's closed, add it to your phone or computer calendar:</p>
           <div className="actions">
             <button type="button" onClick={download}>Download calendar reminder (.ics)</button>
             <a className="button" href={googleDailyLink(daily.time, today)} target="_blank" rel="noopener noreferrer">Add to Google Calendar</a>

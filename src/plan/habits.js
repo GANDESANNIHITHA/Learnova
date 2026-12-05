@@ -1,4 +1,4 @@
-// Regular study: which days a student studied, their streak, and the reminder to show when they open StudyMate.
+// Regular study: which days a student studied, their streak, and the reminder to show when they open Learnova.
 // Pure functions: no network, no storage.
 import { addDays } from './dates.js'
 import { KINDS } from './calendar.js'
@@ -36,7 +36,7 @@ export function todaysSessions(plans, today) {
 // Adds today to the days a student studied (kept for about four months).
 export const markActive = (active = [], today) => (active.includes(today) ? active : [...active, today].filter((d) => daysBetween(d, today) <= 120))
 
-// The reminder shown when a student opens StudyMate: { tone: 'good' | 'remind' | 'warn', title, text, sessions, streak }.
+// The reminder shown when a student opens Learnova: { tone: 'good' | 'remind' | 'warn', title, text, sessions, streak }.
 export function studyNudge(data, today) {
   const dates = studyDates(data)
   const days = streak(dates, today), since = daysSince(dates, today), studiedToday = dates.has(today)

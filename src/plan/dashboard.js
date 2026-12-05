@@ -13,7 +13,7 @@ export function logActivity(log = {}, today, key, n = 1) {
   const day = log[today] ?? {}
   return trim({ ...log, [today]: { ...day, [key]: (day[key] ?? 0) + n } }, today)
 }
-// Each day the student opens StudyMate; the first one is the day their dashboard was created.
+// Each day the student opens Learnova; the first one is the day their dashboard was created.
 export const markVisit = (visits = [], today) => (visits.includes(today) ? visits : [...visits, today].filter((d) => d > addDays(today, -KEEP_DAYS)))
 
 // Minutes studied on a day: hours in the study calendar, plus plan sessions marked Done (or half of a Half session).

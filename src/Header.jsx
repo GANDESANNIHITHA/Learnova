@@ -23,8 +23,8 @@ export default function Header({ user, portal, pro, onNewChat, onLogout, onHisto
       <div className="brand-header">
         <img className="header-logo" src={portal?.logo || mark} alt={portal?.name ?? 'Applettek'} />
         <div>
-          <h1>{portal?.name ?? 'StudyMate'}</h1>
-          <p>{portal ? `${portal.tagline ? `${portal.tagline} · ` : ''}StudyMate by Applettek` : "Your tutor from kindergarten to master's · by Applettek"}</p>
+          <h1>{portal?.name ?? 'Learnova'}</h1>
+          <p>{portal ? `${portal.tagline ? `${portal.tagline} · ` : ''}Learnova by Applettek` : "Your tutor from kindergarten to master's · by Applettek"}</p>
         </div>
       </div>
       <div className="top-right">

@@ -56,7 +56,7 @@ test('the daily reminder goes off once, after its time, only on days without stu
 
 test('the daily calendar reminder repeats every day and rings at the chosen time', () => {
   const ics = dailyIcs('18:30', today, new Date('2026-12-10T05:00:00Z'))
-  for (const line of ['BEGIN:VCALENDAR', 'DTSTART:20261210T183000', 'DTEND:20261210T185000', 'RRULE:FREQ=DAILY', 'TRIGGER:PT0M', 'SUMMARY:Study time (StudyMate)', 'END:VCALENDAR'])
+  for (const line of ['BEGIN:VCALENDAR', 'DTSTART:20261210T183000', 'DTEND:20261210T185000', 'RRULE:FREQ=DAILY', 'TRIGGER:PT0M', 'SUMMARY:Study time (Learnova)', 'END:VCALENDAR'])
     assert.ok(ics.includes(line), line)
   assert.ok(ics.split('\r\n').every((l) => new TextEncoder().encode(l).length <= 75))
   assert.match(dailyIcs('23:50', today), /DTEND:20261210T235900/) // never runs past midnight

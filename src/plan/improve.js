@@ -46,7 +46,7 @@ export function weakAreas(scores, levelTopics = {}) {
   return areas.sort((a, b) => (a.topics[0]?.pct ?? a.pct) - (b.topics[0]?.pct ?? b.pct))
 }
 
-// Questions for StudyMate's own tutor, aimed at one topic.
+// Questions for Learnova's own tutor, aimed at one topic.
 export function helpPrompts(subject, topic, pct) {
   const mark = pct == null ? '' : `I scored ${pct}% on ${topic} in ${subject}. `
   return {

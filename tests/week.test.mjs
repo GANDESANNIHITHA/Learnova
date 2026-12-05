@@ -51,7 +51,7 @@ test('helping ideas fit the age, and are things students can do at home, at scho
   assert.match(HELP_IDEAS.high.join(' '), /check with a parent or teacher/)
 })
 
-test('the weekday template matches the Study Mate chart: 24 hours, largest part first, with its percentages', () => {
+test('the weekday template matches the Learnova chart: 24 hours, largest part first, with its percentages', () => {
   assert.deepEqual(BALANCED_DAY, [['Sleep', 9], ['School', 7], ['Free time and family', 3], ['Homework and review', 1.5], ['Meals and getting ready', 1.5], ['Sports or physical activity', 1], ['Commute', 1]])
   assert.deepEqual(dayShares(BALANCED_DAY), [38, 29, 13, 6, 6, 4, 4])
   assert.equal(BALANCED_DAY.reduce((n, [, h]) => n + h, 0), 24)

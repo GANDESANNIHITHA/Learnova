@@ -27,7 +27,7 @@ export function tint(hex, amount) {
   const n = parseInt(hex.slice(1), 16), mix = (c) => Math.round(c + (255 - c) * amount)
   return `#${[n >> 16, (n >> 8) & 255, n & 255].map((c) => mix(c).toString(16).padStart(2, '0')).join('')}`
 }
-// The page colours for a portal (or StudyMate's own when there is none).
+// The page colours for a portal (or Learnova's own when there is none).
 export function portalColors(portal) {
   const primary = COLOR.test(portal?.primary ?? '') ? portal.primary : '#3450d8'
   const accent = COLOR.test(portal?.accent ?? '') ? portal.accent : '#5b3fd1'

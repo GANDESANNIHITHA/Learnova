@@ -1,4 +1,4 @@
-# Render Blueprint: hosts the website and the StudyMate server (AI tutor, Applettek Pro payments, school portals),
+# Render Blueprint: hosts the website and the Learnova server (AI tutor, Applettek Pro payments, school portals),
 # and redeploys both on every push to main.
 services:
   - type: web

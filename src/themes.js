@@ -1,4 +1,4 @@
-// Themes after logging in. K-12 students pick a favourite cartoon character (original StudyMate characters),
+// Themes after logging in. K-12 students pick a favourite cartoon character (original Learnova characters),
 // which colours the app and the chat background. College and master's students pick a career avatar that keeps them motivated.
 
 // For students from kindergarten to grade 12.
@@ -36,7 +36,7 @@ export const CAREERS = [
 export const KID_LEVELS = ['elem', 'middle', 'high']
 const KID_DEFAULT = { elem: 'dino', middle: 'space', high: 'robot' }
 const CAREER_DEFAULT = { college: 'engineer', masters: 'datasci' }
-export const CLASSIC = { kind: 'classic', id: 'classic', name: 'Classic StudyMate' }
+export const CLASSIC = { kind: 'classic', id: 'classic', name: 'Classic Learnova' }
 
 // The theme for this student: their chosen character (K-12) or career avatar (college and master's).
 // 'classic' turns the theme off. Until they choose, each level starts with a friendly default.

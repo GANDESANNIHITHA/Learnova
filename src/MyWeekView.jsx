@@ -119,7 +119,7 @@ function Goals({ week, setWeek, data, level, prefs, setPrefs, today }) {
       </div>
       {!goals ? (
         <div className="stack">
-          <p className="small">StudyMate suggests one goal for each part of your week, from your assignments and scores. You can change any of them.</p>
+          <p className="small">Learnova suggests one goal for each part of your week, from your assignments and scores. You can change any of them.</p>
           <Hobbies prefs={prefs} setPrefs={setPrefs} />
           <button className="primary" onClick={make}>Suggest my goals</button>
         </div>

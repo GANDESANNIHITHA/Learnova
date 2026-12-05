@@ -4,7 +4,7 @@ import logo from './assets/applettek-logo.png'
 import StudyBuddy from './StudyBuddy.jsx'
 
 // The only screen people see until they log in or create an account.
-// With a school portal, the school's logo and name are shown, with StudyMate by Applettek underneath.
+// With a school portal, the school's logo and name are shown, with Learnova by Applettek underneath.
 export default function SignIn({ onDone, portal }) {
   const [creating, setCreating] = useState(false)
   const [username, setUsername] = useState('')
@@ -25,7 +25,7 @@ export default function SignIn({ onDone, portal }) {
       <section className="signin-intro">
         <div className="brand">
           <span className="logo-badge"><img src={portal?.logo || logo} alt={portal?.name ?? 'Applettek'} /></span>
-          <span><strong>{portal?.name ?? 'StudyMate'}</strong><small>{portal ? `${portal.tagline ? `${portal.tagline} · ` : ''}StudyMate by Applettek` : 'by Applettek · AI study tutor'}</small></span>
+          <span><strong>{portal?.name ?? 'Learnova'}</strong><small>{portal ? `${portal.tagline ? `${portal.tagline} · ` : ''}Learnova by Applettek` : 'by Applettek · AI study tutor'}</small></span>
         </div>
         <div className="signin-pitch">
           <h1>Your AI tutor from kindergarten to master's</h1>
@@ -42,7 +42,7 @@ export default function SignIn({ onDone, portal }) {
       </section>
       <form className="signin-card stack" onSubmit={submit}>
         <img className="card-logo" src={portal?.logo || logo} alt={portal?.name ?? 'Applettek'} />
-        <h2>{creating ? 'Create your account' : 'Log in to StudyMate'}</h2>
+        <h2>{creating ? 'Create your account' : 'Log in to Learnova'}</h2>
         <p className="hint small welcome">{creating ? '🚀 Start your journey: it takes a few seconds.' : '👋 Welcome back! Ready to keep learning?'}</p>
         <label>Username
           <input autoFocus required autoComplete="username" value={username} onChange={(e) => setUsername(e.target.value)} />
@@ -57,7 +57,7 @@ export default function SignIn({ onDone, portal }) {
         </label>
         {error && <p className="form-error" role="alert">{error}</p>}
         <button className="primary" disabled={busy}>{busy ? 'Please wait…' : creating ? 'Create account' : 'Log in'}</button>
-        <p className="small switch">{creating ? 'Already have an account?' : 'New to StudyMate?'}{' '}
+        <p className="small switch">{creating ? 'Already have an account?' : 'New to Learnova?'}{' '}
           <button type="button" className="link" onClick={() => { setCreating(!creating); setError('') }}>
             {creating ? 'Log in' : 'Create an account'}
           </button>

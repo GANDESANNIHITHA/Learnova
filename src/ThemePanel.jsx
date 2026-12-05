@@ -7,7 +7,7 @@ export function ThemeBuddy({ theme, onChange }) {
   if (theme.kind === 'classic') {
     return (
       <section className="panel theme-buddy classic">
-        <p className="small"><strong>🎨 Make StudyMate yours</strong><br />Pick a favourite character or career avatar to decorate your app and chat.</p>
+        <p className="small"><strong>🎨 Make Learnova yours</strong><br />Pick a favourite character or career avatar to decorate your app and chat.</p>
         <button type="button" onClick={onChange}>Choose a theme</button>
       </section>
     )
@@ -31,7 +31,7 @@ export function ThemePicker({ levelId, theme, onPick, onClose }) {
   const options = kids ? CHARACTERS : CAREERS
   return (
     <Modal title={kids ? 'Pick your favourite character' : 'Pick your career avatar'} onClose={onClose}>
-      <p className="hint small">{kids ? 'Your character decorates StudyMate and your chat, and cheers you on.' : 'Keep your goal in sight: your avatar and a new motivating quote each day.'}</p>
+      <p className="hint small">{kids ? 'Your character decorates Learnova and your chat, and cheers you on.' : 'Keep your goal in sight: your avatar and a new motivating quote each day.'}</p>
       <div className="theme-grid">
         {options.map((o) => (
           <button key={o.id} type="button" className={`theme-option${theme.id === o.id ? ' on' : ''}`} aria-pressed={theme.id === o.id}

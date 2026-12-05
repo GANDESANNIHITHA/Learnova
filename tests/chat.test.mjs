@@ -210,7 +210,7 @@ test('29. an out-of-syllabus reply is shown as a reminder alert, for every grade
     const page = html(outOfSyllabusReply(studentContext(`[Student level: ${label}] Tell me about atom bombs`)))
     assert.match(page, /syllabus-alert/, label)
     assert.match(page, /Out of syllabus/)
-    assert.match(page, /Reminder: StudyMate only answers questions from your own grade/)
+    assert.match(page, /Reminder: Learnova only answers questions from your own grade/)
   }
   assert.match(html("Sorry, that question is out of your syllabus, so I can't answer it."), /syllabus-alert/) // the AI's own wording
   assert.doesNotMatch(html('A ratio compares two amounts.'), /syllabus-alert/)

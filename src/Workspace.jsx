@@ -98,7 +98,7 @@ export default function Workspace({ user, portal, onUsePortal, onLeavePortal, on
     }, 4000)
     return () => clearTimeout(timer)
   }, [data.plans, data.prefs.autoReschedule, tick])
-  // The student's dashboard: made on their first login, with each day they open StudyMate.
+  // The student's dashboard: made on their first login, with each day they open Learnova.
   useEffect(() => { const today = dateKey(); setData((d) => ({ ...d, joined: d.joined ?? today, visits: markVisit(d.visits, today) })) }, [tick])
   // Badges are saved with the day they were earned.
   useEffect(() => {
@@ -107,14 +107,14 @@ export default function Workspace({ user, portal, onUsePortal, onLeavePortal, on
   }, [data])
   // Scroll to the newest message; an empty chat stays at the top so its welcome is in view.
   useEffect(() => { if (messages.length || busy) bottom.current?.scrollIntoView({ block: 'end' }) }, [messages.length, busy, currentId, tab])
-  // The daily study reminder: while StudyMate is open, a notification at the student's chosen time on days without study.
+  // The daily study reminder: while Learnova is open, a notification at the student's chosen time on days without study.
   useEffect(() => {
     const check = () => {
       const d = latest.current, today = dateKey(), now = new Date().toTimeString().slice(0, 5)
       if (!reminderDue(d.prefs, d, today, now)) return
       setPrefs({ lastReminded: today, reminderHidden: '' }) // the reminder also shows again on the chat screen
       if (typeof Notification !== 'undefined' && Notification.permission === 'granted') {
-        try { new Notification('Time to study - StudyMate', { body: studyNudge(d, today).text, tag: 'studymate-daily' }) } catch { /* some phones only allow notifications from an installed app */ }
+        try { new Notification('Time to study - Learnova', { body: studyNudge(d, today).text, tag: 'studymate-daily' }) } catch { /* some phones only allow notifications from an installed app */ }
       }
     }
     check()

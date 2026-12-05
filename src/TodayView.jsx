@@ -33,7 +33,7 @@ export default function TodayView({ data, update, setPrefs, level, classes, onAs
   const assignments = data.assignments ?? []
   const minutes = data.prefs.tonightMinutes ?? 35
   const log = data.tonight
-  const last = log?.date === today ? log.previous : log // the plan from the last day StudyMate was open
+  const last = log?.date === today ? log.previous : log // the plan from the last day Learnova was open
   const missed = missedFromLast(last, assignments, today)
   const rehearse = rehearsals(assignments, today).slice(0, Math.floor(minutes / 10)) // 5 minutes each, when there's time for more than that
   // A late practice or activity day: only work due by tomorrow tonight, so the student can keep their bedtime.
@@ -97,7 +97,7 @@ export default function TodayView({ data, update, setPrefs, level, classes, onAs
             minutes
           </label>
         </div>
-        {!assignments.some((a) => !a.done) ? <p className="hint small">Add what's due below, and StudyMate makes a plan for the time you have.</p>
+        {!assignments.some((a) => !a.done) ? <p className="hint small">Add what's due below, and Learnova makes a plan for the time you have.</p>
           : !items.length ? <p className="hint small">Nothing due in the next two weeks needs time tonight. Enjoy the break, or add more below.</p> : (
             <ol className="plan-list">
               {rehearse.map((r) => (

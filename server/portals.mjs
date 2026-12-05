@@ -1,10 +1,10 @@
-// School portals: a school or coaching centre uploads its own logo, name and colours for StudyMate.
+// School portals: a school or coaching centre uploads its own logo, name and colours for Learnova.
 // Students open the portal's link (…?portal=green-valley) and see that school's branding.
-// Whoever creates a portal gets a private edit key to change it later; the StudyMate admin key can change any portal.
+// Whoever creates a portal gets a private edit key to change it later; the Learnova admin key can change any portal.
 import { ApiError, hmac, rateLimiter, same, token } from './http.mjs'
 
 const SLUG = /^[a-z0-9](?:[a-z0-9-]{1,38}[a-z0-9])$/
-const RESERVED = new Set(['admin', 'api', 'app', 'help', 'login', 'new', 'signin', 'studymate', 'applettek', 'support', 'www'])
+const RESERVED = new Set(['admin', 'api', 'app', 'help', 'login', 'new', 'signin', 'studymate', 'learnova', 'applettek', 'support', 'www'])
 const LOGO = /^data:image\/(png|jpeg|webp);base64,[A-Za-z0-9+/]+={0,2}$/
 const COLOR = /^#[0-9a-f]{6}$/i
 export const MAX_LOGO_CHARS = 400000 // about 300 KB; the app makes logos smaller before sending

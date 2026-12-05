@@ -137,7 +137,7 @@ function Exercise({ ex, context, progress, setProgress, coach, onSchedule, onBac
         )}
         {ex.id === 'comeback-plan' && done && (
           <div className="schedule-step">
-            <strong className="small">Put a step from your plan in Study Mate</strong>
+            <strong className="small">Put a step from your plan in Learnova</strong>
             {scheduled ? <p className="small" role="status">Added to your assignments on the Today tab.</p> : (
               <div className="fields">
                 <label>Step<input value={step} onChange={(e) => setStep(e.target.value)} placeholder="e.g. 10 practice questions" maxLength={120} /></label>

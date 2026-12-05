@@ -1,7 +1,7 @@
 // Applettek Pro by Zelle. The student sends the price by Zelle, then enters the sender name and the Zelle reference here
 // (and can add a screenshot of the payment). It waits as "Pending verification" until an admin checks the payment in the
 // bank and approves or rejects it. Approval gives the student's browser a signed Pro pass for the plan's days.
-// StudyMate never sees bank or card details, and needs no email service: the browser asks for its own status.
+// Learnova never sees bank or card details, and needs no email service: the browser asks for its own status.
 import { ApiError, hmac, rateLimiter, same } from './http.mjs'
 
 const REFERENCE = /^[\w .#/:-]{4,60}$/
@@ -83,7 +83,7 @@ export function createPayments({ store, mailer, secret, adminKey = '', adminEmai
     if (adminEmails.length) {
       await mailer.send({
         to: adminEmails, subject: `Zelle payment to check: ${money(plan.amount)} from ${senderName}`,
-        text: `A student sent Zelle payment details for ${plan.name}. It is Pending verification.\n\nName on Zelle: ${senderName}\nZelle reference: ${reference}\nStudent: ${payment.student || '-'}\nEmail: ${email || '-'}\nScreenshot: ${proof ? 'yes' : 'no'}\nPayment ID: ${id}\n\nCheck it in the bank, then approve or reject it in StudyMate: ${appUrl} (menu > Admin).`,
+        text: `A student sent Zelle payment details for ${plan.name}. It is Pending verification.\n\nName on Zelle: ${senderName}\nZelle reference: ${reference}\nStudent: ${payment.student || '-'}\nEmail: ${email || '-'}\nScreenshot: ${proof ? 'yes' : 'no'}\nPayment ID: ${id}\n\nCheck it in the bank, then approve or reject it in Learnova: ${appUrl} (menu > Admin).`,
       })
     }
     return status(payment)
@@ -119,8 +119,8 @@ export function createPayments({ store, mailer, secret, adminKey = '', adminEmai
     await store.put(`payment:${id}`, done)
     if (p.email) {
       await mailer.send(approve
-        ? { to: p.email, subject: `Your ${p.planName} is on`, text: `Good news! We checked your Zelle payment (reference ${p.reference}).\n\n${p.planName} is on until ${day(done.planUntil)}.\n\nOpen StudyMate on the device you paid from: ${appUrl}` }
-        : { to: p.email, subject: 'About your StudyMate payment', text: `We could not confirm your Zelle payment (reference ${p.reference}).\n\nReason: ${why}\n\nPlease check the details and send them again in StudyMate.` })
+        ? { to: p.email, subject: `Your ${p.planName} is on`, text: `Good news! We checked your Zelle payment (reference ${p.reference}).\n\n${p.planName} is on until ${day(done.planUntil)}.\n\nOpen Learnova on the device you paid from: ${appUrl}` }
+        : { to: p.email, subject: 'About your Learnova payment', text: `We could not confirm your Zelle payment (reference ${p.reference}).\n\nReason: ${why}\n\nPlease check the details and send them again in Learnova.` })
     }
     return adminView(done)
   }

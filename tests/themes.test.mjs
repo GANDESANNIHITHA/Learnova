@@ -74,7 +74,7 @@ test('the picker offers characters to K-12 students and career avatars to colleg
   assert.match(kids, /Pick your favourite character/)
   for (const c of CHARACTERS) assert.ok(kids.includes(`<span>${c.name}</span>`), c.name)
   assert.match(kids, /aria-pressed="true"[^>]*><svg[\s\S]*?<span>Astro Cat<\/span>/)
-  assert.match(kids, /Classic StudyMate/)
+  assert.match(kids, /Classic Learnova/)
   const college = html(ui.ThemePicker, { levelId: 'college', theme: themeFor('college'), onPick() {}, onClose() {} })
   assert.match(college, /Pick your career avatar/)
   for (const c of CAREERS) assert.ok(college.includes(`Future ${c.title}`), c.title)

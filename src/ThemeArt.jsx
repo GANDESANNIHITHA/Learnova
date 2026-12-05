@@ -1,4 +1,4 @@
-// Drawings for the themes: original StudyMate cartoon characters (K-12) and career avatars (college and master's).
+// Drawings for the themes: original Learnova cartoon characters (K-12) and career avatars (college and master's).
 // All SVG, so they are sharp at any size and need no downloads.
 const INK = '#1f2433'
 

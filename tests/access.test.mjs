@@ -1,4 +1,4 @@
-// Only logged-in people can use StudyMate. Renders the real app, with browser storage stood in for.
+// Only logged-in people can use Learnova. Renders the real app, with browser storage stood in for.
 import { test, before, after, beforeEach } from 'node:test'
 import assert from 'node:assert/strict'
 import { createServer } from 'vite'
@@ -22,7 +22,7 @@ const page = () => renderToStaticMarkup(createElement(App))
 
 test('without logging in, only the sign-in screen is shown', () => {
   const html = page()
-  assert.match(html, /Log in to StudyMate/)
+  assert.match(html, /Log in to Learnova/)
   assert.match(html, /type="password"/)
   assert.match(html, /<svg class="study-buddy " viewBox="0 0 440 320" role="img" aria-label="A student studying at a desk/) // the focused-student illustration
   for (const c of ["Doctor", "Engineer", "Coder", "Artist", "Scientist"]) assert.match(html, new RegExp("Future " + c))
@@ -36,10 +36,10 @@ test('after creating an account the app opens, and logging out closes it again',
   assert.match(html, /Hi, <strong>student1<\/strong>/)
   assert.match(html, /Welcome to your dashboard, student1! 🎉/) // each student's own dashboard opens first
   assert.match(html, /My streak calendar/)
-  assert.doesNotMatch(html, /Log in to StudyMate/)
+  assert.doesNotMatch(html, /Log in to Learnova/)
   auth.logOut()
   html = page()
-  assert.match(html, /Log in to StudyMate/)
+  assert.match(html, /Log in to Learnova/)
   assert.doesNotMatch(html, /What to work on tonight/)
 })
 
@@ -47,13 +47,13 @@ test('a wrong password does not open the app', async () => {
   await auth.signUp('student2', 'password123', false)
   auth.logOut()
   await assert.rejects(auth.logIn('student2', 'wrong-password', false), /Wrong username or password/)
-  assert.match(page(), /Log in to StudyMate/)
+  assert.match(page(), /Log in to Learnova/)
 })
 
 test('a remembered or saved name for an account that does not exist is not let in', async () => {
   stores.local.set('studymate.current', 'nobody')
   stores.session.set('studymate.current', 'nobody')
-  assert.match(page(), /Log in to StudyMate/)
+  assert.match(page(), /Log in to Learnova/)
 })
 
 test('"Remember me" keeps people logged in after the browser is closed; otherwise they log in again', async () => {
@@ -63,7 +63,7 @@ test('"Remember me" keeps people logged in after the browser is closed; otherwis
   auth.logOut()
   await auth.logIn('student3', 'password123', false)
   stores.session.clear()
-  assert.match(page(), /Log in to StudyMate/)
+  assert.match(page(), /Log in to Learnova/)
 })
 
 test('after logging in, students see a reminder to study regularly', async () => {

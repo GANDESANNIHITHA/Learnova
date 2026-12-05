@@ -6,7 +6,7 @@ const when = (ms) => new Date(ms).toLocaleString(undefined, { dateStyle: 'medium
 const money = (n) => new Intl.NumberFormat('en-US', { style: 'currency', currency: 'USD' }).format(n)
 const readKey = () => { try { return sessionStorage.getItem(KEY) || '' } catch { return '' } }
 
-// For StudyMate admins: check Zelle payments in the bank, then approve or reject them here.
+// For Learnova admins: check Zelle payments in the bank, then approve or reject them here.
 // The admin key is the server's ADMIN_KEY. It is kept only until this browser tab is closed.
 export default function AdminPage() {
   const [key, setKey] = useState(readKey)
@@ -46,7 +46,7 @@ export default function AdminPage() {
   async function download() {
     try {
       const url = URL.createObjectURL(new Blob([await adminCsv(key)], { type: 'text/csv' }))
-      Object.assign(document.createElement('a'), { href: url, download: 'studymate-payments.csv' }).click()
+      Object.assign(document.createElement('a'), { href: url, download: 'learnova-payments.csv' }).click()
       setTimeout(() => URL.revokeObjectURL(url), 1000)
     } catch (e) { setMessage(e.message) }
   }

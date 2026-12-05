@@ -1,4 +1,4 @@
-// A student's Applettek Pro request and pass, kept in this browser for each StudyMate account.
+// A student's Applettek Pro request and pass, kept in this browser for each Learnova account.
 // { request: { id, claim, senderName, reference, email, created, status, note }, pass, until }
 import { readJson, write } from './storage.js'
 

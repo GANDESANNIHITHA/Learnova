@@ -1,4 +1,4 @@
-// Calls to the StudyMate server for Applettek Pro payments, the admin screen and school portals.
+// Calls to the Learnova server for Applettek Pro payments, the admin screen and school portals.
 // The server is the same one that runs the tutor: its address is VITE_CHAT_URL without the final /chat.
 const CHAT_URL = import.meta.env.VITE_CHAT_URL
 export const SERVER = /\/chat$/.test(CHAT_URL ?? '') ? CHAT_URL.replace(/\/chat$/, '') : null
@@ -17,7 +17,7 @@ export const PRO_DEFAULTS = {
 }
 
 async function call(method, path, { body, adminKey, timeout = 75000, raw = false } = {}) {
-  if (!SERVER) throw new Error("StudyMate's server isn't set up for this website yet.")
+  if (!SERVER) throw new Error("Learnova's server isn't set up for this website yet.")
   const controller = new AbortController()
   const timer = setTimeout(() => controller.abort(), timeout) // the free server can take up to a minute to wake up
   try {
@@ -30,11 +30,11 @@ async function call(method, path, { body, adminKey, timeout = 75000, raw = false
     const text = await res.text()
     let data
     try { data = JSON.parse(text) } catch { data = null }
-    if (!res.ok) throw Object.assign(new Error(data?.error || `StudyMate's server answered with an error (${res.status}).`), { status: res.status, data })
+    if (!res.ok) throw Object.assign(new Error(data?.error || `Learnova's server answered with an error (${res.status}).`), { status: res.status, data })
     return data
   } catch (e) {
-    if (e.name === 'AbortError') throw new Error("StudyMate's server took too long to answer. It may be waking up: try again in a minute.")
-    if (e instanceof TypeError) throw new Error("StudyMate's server can't be reached right now. Check your connection and try again.")
+    if (e.name === 'AbortError') throw new Error("Learnova's server took too long to answer. It may be waking up: try again in a minute.")
+    if (e instanceof TypeError) throw new Error("Learnova's server can't be reached right now. Check your connection and try again.")
     throw e
   } finally { clearTimeout(timer) }
 }

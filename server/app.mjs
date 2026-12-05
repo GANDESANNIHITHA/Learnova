@@ -1,4 +1,4 @@
-// The StudyMate server: the AI tutor, Applettek Pro payments by Zelle with admin approval, and school portals.
+// The Learnova server: the AI tutor, Applettek Pro payments by Zelle with admin approval, and school portals.
 // Used by server/index.mjs (Render) and by `npm run dev` (mounted at /api). Settings come from environment variables:
 //   GEMINI_API_KEY            the tutor's Gemini key (see tutor.mjs for the other tutor settings)
 //   ALLOWED_ORIGINS           websites that may use the server, comma-separated
@@ -51,7 +51,7 @@ export async function createApp(env = process.env, overrides = {}) {
     const json = (status, body) => { res.writeHead(status, { 'Content-Type': 'application/json; charset=utf-8', ...headers }); res.end(JSON.stringify(body)) }
     try {
       if (path === '/health') return json(200, { ok: true, key: !!env.GEMINI_API_KEY, storage: store.kind, permanent: store.permanent, admin: adminKey.length >= 12 })
-      if (!allowed) throw new ApiError(403, 'This website is not allowed to use StudyMate.')
+      if (!allowed) throw new ApiError(403, 'This website is not allowed to use Learnova.')
       if (req.method === 'OPTIONS') { res.writeHead(204, headers); return res.end() }
       const route = routes[`${req.method} ${path}`]
       if (!route) throw new ApiError(404, 'Not found.')
@@ -60,7 +60,7 @@ export async function createApp(env = process.env, overrides = {}) {
       const forwarded = env.TRUST_PROXY === '1' && String(req.headers['cf-connecting-ip'] ?? req.headers['x-forwarded-for'] ?? '').split(',')[0].trim()
       const out = await route({ req, body, query: url.searchParams, ip: forwarded || req.socket.remoteAddress })
       if (typeof out?.csv === 'string') {
-        res.writeHead(200, { 'Content-Type': 'text/csv; charset=utf-8', 'Content-Disposition': 'attachment; filename="studymate-payments.csv"', ...headers })
+        res.writeHead(200, { 'Content-Type': 'text/csv; charset=utf-8', 'Content-Disposition': 'attachment; filename="learnova-payments.csv"', ...headers })
         return res.end(`﻿${out.csv}`) // the mark lets Excel read it as UTF-8
       }
       json(200, out)

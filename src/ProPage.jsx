@@ -143,7 +143,7 @@ export default function ProPage({ user, onChange }) {
           </div>
           {error && <p className="form-error" role="alert">{error}</p>}
           <button className="primary pro-submit" disabled={busy}>{busy ? 'Sending… (the server may take a minute to wake up)' : '➤ Submit Payment for Verification'}</button>
-          <p className="pro-fine">Pro access will be activated after the admin verifies your payment. Submitting this form does not activate Pro automatically. StudyMate never asks for your bank login or card details.</p>
+          <p className="pro-fine">Pro access will be activated after the admin verifies your payment. Submitting this form does not activate Pro automatically. Learnova never asks for your bank login or card details.</p>
         </form>
       )}
       {error && (active || (request && request.status !== 'rejected')) && <p className="form-error" role="alert">{error}</p>}

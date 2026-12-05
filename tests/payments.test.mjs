@@ -1,4 +1,4 @@
-// Applettek Pro by Zelle, the admin screen and school portals, through the real StudyMate server (memory storage).
+// Applettek Pro by Zelle, the admin screen and school portals, through the real Learnova server (memory storage).
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
 import { createServer } from 'node:http'

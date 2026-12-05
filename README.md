@@ -1,6 +1,6 @@
-# StudyMate UI
+# Learnova UI
 
-React interface for StudyMate. The chatbot uses the StudyMate tutor on Render (`server/tutor.mjs`); the n8n workflow still works if `VITE_CHAT_URL` points to it.
+React interface for Learnova. The chatbot uses the Learnova tutor on Render (`server/tutor.mjs`); the n8n workflow still works if `VITE_CHAT_URL` points to it.
 
 ## Run
 
@@ -32,7 +32,7 @@ React interface for StudyMate. The chatbot uses the StudyMate tutor on Render (`
 - Every push to `main` runs `.github/workflows/deploy.yml`, which builds and publishes to GitHub Pages (about 1 minute).
 - In VS Code, committing from Source Control also pushes (`git.postCommitCommand`), so commit = deploy.
   Or run the task **Publish (commit all + push)** (Terminal → Run Task).
-- **Dev server** task / **StudyMate (dev server)** debug config run the app locally at http://localhost:5173.
+- **Dev server** task / **Learnova (dev server)** debug config run the app locally at http://localhost:5173.
 
 ### Auto-publish on save
 
@@ -79,7 +79,7 @@ The microphone button beside the question box records voice notes (up to 10 minu
 - **Applettek Pro: $15 USD, one-time, 120 days** of full access with unlimited tutor questions. Change it with `PRO_PRICE_USD` and `PRO_DAYS`; the Zelle recipient is `ZELLE_ID` (847-722-4913).
 - Students open **★ Go Pro**, send the money by Zelle in their own bank's app, then enter the **sender name** and **Zelle reference**, and can add a **screenshot** of the payment. It shows **Pending verification**.
 - An admin opens **menu > Admin**, enters the admin key, finds the payment in the bank, and presses **Approve** (or **Reject** with a reason). The student's page then shows Pro is on, and the browser gets a signed Pro pass for 120 days that the tutor accepts. **Download for the tracking sheet** gives a CSV.
-- StudyMate never sees bank logins or card details, and needs no email service: the student's browser checks its own request. Pro is tied to the browser it was paid from.
+- Learnova never sees bank logins or card details, and needs no email service: the student's browser checks its own request. Pro is tied to the browser it was paid from.
 
 **Set these on Render (studymate-ui-tutor > Environment):**
 - `ADMIN_KEY`: a password of 12 or more characters for the admin screen. Without it, nobody can approve payments.
@@ -89,7 +89,7 @@ The microphone button beside the question box records voice notes (up to 10 minu
 
 ### School portals (`server/portals.mjs`, `src/PortalPage.jsx`)
 
-- **Menu > School portal**: a school uploads its logo, name, tagline and two colours, and gets its own link (`…?portal=green-valley`). Students who open it see that branding on the sign-in screen and in the app, with "StudyMate by Applettek" underneath.
+- **Menu > School portal**: a school uploads its logo, name, tagline and two colours, and gets its own link (`…?portal=green-valley`). Students who open it see that branding on the sign-in screen and in the app, with "Learnova by Applettek" underneath.
 - The school gets a private **edit key** to change its portal later; the admin key can change any portal.
 
 The email sign-in and "Continue with Yahoo" code another session started is kept in `../set-aside/` (outside the repository) until an email service is set up.

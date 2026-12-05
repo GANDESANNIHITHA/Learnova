@@ -93,7 +93,7 @@ export function wakeTutor() {
   return true
 }
 
-// The tutor can turn recordings into text (StudyMate's own tutor: hosted, or inside `npm run dev`).
+// The tutor can turn recordings into text (Learnova's own tutor: hosted, or inside `npm run dev`).
 export const canTranscribe = /^(https?:\/\/.+)?\/(api\/)?chat$/.test(CHAT_URL ?? '')
 export async function transcribeAudio(blob, { timeout = 60000, onWait } = {}) {
   const data = await post({ action: 'transcribe', audio: { type: blob.type, data: await toBase64(blob) } }, timeout, { onWait })

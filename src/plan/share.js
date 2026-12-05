@@ -1,4 +1,4 @@
-// Email and SMS open the student's own app with the plan filled in; StudyMate itself sends nothing.
+// Email and SMS open the student's own app with the plan filled in; Learnova itself sends nothing.
 import { duration, pretty, timeRange12 } from './dates.js'
 import { sessionTitle } from './calendar.js'
 

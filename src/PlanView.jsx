@@ -22,7 +22,7 @@ export default function PlanView({ plan, today, busy, reminder, onReminder, onMa
   const past = plan.sessions.filter((s) => s.date < today)
   const dates = [...new Set([...ahead.map((s) => s.date), ...Object.keys(plan.notes).filter((d) => d >= today && d >= plan.start && d < plan.exam)])].sort()
   const shown = showAll ? dates : dates.slice(0, 14)
-  const fileName = `studymate-${plan.subject.toLowerCase().replace(/[^a-z0-9]+/g, '-')}.ics`
+  const fileName = `learnova-${plan.subject.toLowerCase().replace(/[^a-z0-9]+/g, '-')}.ics`
   const file = () => new File([toIcs(plan, reminder)], fileName, { type: 'text/calendar' })
 
   function download() {
@@ -105,13 +105,13 @@ export default function PlanView({ plan, today, busy, reminder, onReminder, onMa
       <label className="check small"><input type="checkbox" checked={auto} onChange={(e) => onAuto(e.target.checked)} />
         Reschedule automatically when I miss a day (applies to all my plans)</label>
       {paused && <p className="small">You undid a reschedule, so this plan is left alone until tomorrow. You can still press Revise plan.</p>}
-      {auto && <p className="hint small">A day counts as missed if its sessions aren't marked Done by midnight. If you did study, mark it Done under "Earlier sessions" and the plan adjusts again. This runs when StudyMate is open.</p>}
+      {auto && <p className="hint small">A day counts as missed if its sessions aren't marked Done by midnight. If you did study, mark it Done under "Earlier sessions" and the plan adjusts again. This runs when Learnova is open.</p>}
       {!over && onStorm && (
         <div className={`storm-box${stormToday ? ' on' : ''}`}>
           <div>
             <strong>⛈️ Storm or power cut?</strong>
             <p className="small">{stormToday ? 'Today is marked as a storm day: your timetable has been replanned around it, and the lost time is made up on the next days.'
-              : 'If a storm stops you studying, StudyMate replans the rest of your timetable and makes up the lost time on the next days.'}</p>
+              : 'If a storm stops you studying, Learnova replans the rest of your timetable and makes up the lost time on the next days.'}</p>
           </div>
           {stormToday ? <button disabled={busy} onClick={() => onStorm(0)}>Undo storm day</button> : (
             <div className="inline">
@@ -136,7 +136,7 @@ export default function PlanView({ plan, today, busy, reminder, onReminder, onMa
             </label>
             <button className="primary" onClick={download}>Download calendar file</button>
           </div>
-          <p className="hint small">Works with Google, Apple and Outlook calendars. After revising, import the file again. Some apps (Google Calendar, for one) use their own default reminder time for imported events and may keep old sessions, so importing into a separate "StudyMate" calendar makes it easy to replace.</p>
+          <p className="hint small">Works with Google, Apple and Outlook calendars. After revising, import the file again. Some apps (Google Calendar, for one) use their own default reminder time for imported events and may keep old sessions, so importing into a separate "Learnova" calendar makes it easy to replace.</p>
           <div className="fields">
             <label>Email (optional)<input type="email" value={email} onChange={(e) => setEmail(e.target.value)} placeholder="name@example.com" /></label>
             <a className="button end" href={emailLink(plan, today, email)}>Email the plan</a>

@@ -28,6 +28,6 @@
     }
   ],
   "inputs": [
-    { "id": "message", "type": "promptString", "description": "Commit message", "default": "Update StudyMate" }
+    { "id": "message", "type": "promptString", "description": "Commit message", "default": "Update Learnova" }
   ]
 }

@@ -67,7 +67,7 @@ function Behind({ today, classes, assignments, minutes, user, onAdd, onPractice 
   const titles = plan ? plan.items.map((i) => i.title).join(', ') : ''
   return (
     <div className="start-panel stack">
-      <p className="small">List what you're behind on. StudyMate puts late work first, then the nearest deadlines, and fits it into the time you have each day.</p>
+      <p className="small">List what you're behind on. Learnova puts late work first, then the nearest deadlines, and fits it into the time you have each day.</p>
       <form className="stack" onSubmit={make}>
         {overdue.length > 0 && (
           <fieldset><legend>Late work from your list</legend>

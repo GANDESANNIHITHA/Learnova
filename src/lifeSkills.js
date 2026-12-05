@@ -7,7 +7,7 @@ export const SKILLS = [
   { id: 'confidence', name: 'Confidence and public speaking', situation: '"I get nervous when I present in class."', activity: 'Practice a 60-second introduction or presentation, and get feedback on clarity, organization and one thing to improve.' },
   { id: 'advocacy', name: 'Communication and self-advocacy', situation: '"I\'m confused about the assignment, but I\'m afraid to ask."', activity: 'Role-play asking a teacher a specific question or asking for help during office hours.' },
   { id: 'resilience', name: 'Emotional awareness and resilience', situation: '"I studied hard and still got a low grade."', activity: 'Reflect on what happened, find one thing within your control, and plan one step before the next test.' },
-  { id: 'follow-through', name: 'Discipline and follow-through', situation: '"I keep putting off my project."', activity: 'Choose a 10-minute first step, schedule it in Study Mate, and reflect on what helped you start.' },
+  { id: 'follow-through', name: 'Discipline and follow-through', situation: '"I keep putting off my project."', activity: 'Choose a 10-minute first step, schedule it in Learnova, and reflect on what helped you start.' },
   { id: 'friendship', name: 'Friendship and conflict resolution', situation: '"A friend left me out of a group activity."', activity: 'Practice describing what happened, how you felt, and asking to hear their side.' },
   { id: 'teamwork', name: 'Teamwork and leadership', situation: '"I\'m doing most of our group project."', activity: 'Practice agreeing on roles, setting a check-in, and raising a concern respectfully.' },
   { id: 'digital', name: 'Digital judgment and peer pressure', situation: '"Someone in the group chat wants me to repost an embarrassing video."', activity: 'Explore how to say no, support the student affected, and involve a trusted adult when needed.' },
@@ -86,5 +86,5 @@ export const rehearsalDay = (due) => addDays(due, -2)
 // A spoken try: what the student said (from their recording) and how they said it.
 export function voiceCoachMessage(ex, transcript, facts, context = '') {
   if (ex.mode === 'answer') return `${context ? `${context}\n\n` : ''}${transcript.trim()}` // a spoken question is answered like a typed one
-  return `${context ? `${context}\n\n` : ''}Please give me my summary. I said it out loud.\n\nWhat I said (from my recording):\n"${transcript.trim()}"\n\nDelivery measured by Study Mate: ${facts}.`
+  return `${context ? `${context}\n\n` : ''}Please give me my summary. I said it out loud.\n\nWhat I said (from my recording):\n"${transcript.trim()}"\n\nDelivery measured by Learnova: ${facts}.`
 }

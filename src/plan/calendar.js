@@ -22,7 +22,7 @@ export function toIcs(plan, reminderMin, now = new Date()) {
   const event = (s, cancelled) => [
     'BEGIN:VEVENT', `UID:${s.id}@studymate`, `DTSTAMP:${utc}`, `SEQUENCE:${plan.revision}`,
     `DTSTART:${stamp(s.date, s.time)}`, `DTEND:${stamp(s.date, endTime(s))}`, // floating = your local time
-    `SUMMARY:${esc(sessionTitle(plan, s))}`, `DESCRIPTION:${esc(`StudyMate plan for ${plan.subject}. Exam: ${plan.exam}.`)}`,
+    `SUMMARY:${esc(sessionTitle(plan, s))}`, `DESCRIPTION:${esc(`Learnova plan for ${plan.subject}. Exam: ${plan.exam}.`)}`,
     cancelled ? 'STATUS:CANCELLED' : 'STATUS:CONFIRMED',
     ...(cancelled ? [] : ['BEGIN:VALARM', 'ACTION:DISPLAY', `DESCRIPTION:${esc(sessionTitle(plan, s))}`, `TRIGGER:-PT${reminderMin}M`, 'END:VALARM']),
     'END:VEVENT',
@@ -31,7 +31,7 @@ export function toIcs(plan, reminderMin, now = new Date()) {
     `DTSTART;VALUE=DATE:${plan.exam.replaceAll('-', '')}`, `DTEND;VALUE=DATE:${addDays(plan.exam, 1).replaceAll('-', '')}`,
     `SUMMARY:${esc(`Exam: ${plan.subject}`)}`, 'TRANSP:TRANSPARENT',
     'BEGIN:VALARM', 'ACTION:DISPLAY', `DESCRIPTION:${esc(`Exam tomorrow: ${plan.subject}`)}`, 'TRIGGER:-PT12H', 'END:VALARM', 'END:VEVENT']
-  return ['BEGIN:VCALENDAR', 'VERSION:2.0', 'PRODID:-//StudyMate//Study plan//EN', 'CALSCALE:GREGORIAN', 'METHOD:PUBLISH',
+  return ['BEGIN:VCALENDAR', 'VERSION:2.0', 'PRODID:-//Learnova//Study plan//EN', 'CALSCALE:GREGORIAN', 'METHOD:PUBLISH',
     ...plan.sessions.filter((s) => s.status === 'planned').flatMap((s) => event(s, false)),
     ...plan.cancelled.flatMap((s) => event(s, true)), ...exam, 'END:VCALENDAR'].map(fold).join('\r\n') + '\r\n'
 }
@@ -42,12 +42,12 @@ export function googleLink(plan, s) {
 }
 
 /* ---- the daily study reminder ---- */
-const DAILY_TITLE = 'Study time (StudyMate)'
-const DAILY_TEXT = 'Time to study! Even 20 minutes a day helps you remember more. Open StudyMate to ask the tutor or follow your plan.'
-// A reminder every day at `time`, starting `from`, that rings in the student's own calendar app even when StudyMate is closed.
+const DAILY_TITLE = 'Study time (Learnova)'
+const DAILY_TEXT = 'Time to study! Even 20 minutes a day helps you remember more. Open Learnova to ask the tutor or follow your plan.'
+// A reminder every day at `time`, starting `from`, that rings in the student's own calendar app even when Learnova is closed.
 export function dailyIcs(time, from, now = new Date()) {
   const utc = now.toISOString().replace(/[-:]|\.\d+/g, '')
-  return ['BEGIN:VCALENDAR', 'VERSION:2.0', 'PRODID:-//StudyMate//Daily reminder//EN', 'CALSCALE:GREGORIAN', 'METHOD:PUBLISH',
+  return ['BEGIN:VCALENDAR', 'VERSION:2.0', 'PRODID:-//Learnova//Daily reminder//EN', 'CALSCALE:GREGORIAN', 'METHOD:PUBLISH',
     'BEGIN:VEVENT', 'UID:daily-study@studymate', `DTSTAMP:${utc}`,
     `DTSTART:${stamp(from, time)}`, `DTEND:${stamp(from, toTime(Math.min(toMinutes(time) + 20, 24 * 60 - 1)))}`, 'RRULE:FREQ=DAILY',
     `SUMMARY:${esc(DAILY_TITLE)}`, `DESCRIPTION:${esc(DAILY_TEXT)}`,

@@ -139,7 +139,7 @@ export default function VoicePractice({ ex, busy, onSubmit }) {
           </label>
           <div className="actions">
             <button type="button" className="primary" disabled={busy || words.trim().length < 10} onClick={() => onSubmit(words, d ? deliveryFacts(d) : 'not measured')}>{busy ? 'Getting a suggestion…' : 'Get feedback on how I said it'}</button>
-            <a className="button small" href={result.url} download={`studymate-practice.${extension(result.type || 'audio/webm')}`}>Download my recording</a>
+            <a className="button small" href={result.url} download={`learnova-practice.${extension(result.type || 'audio/webm')}`}>Download my recording</a>
           </div>
         </>
       )}
