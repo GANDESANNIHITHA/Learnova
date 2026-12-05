@@ -2,7 +2,7 @@ import { useEffect, useRef, useState } from 'react'
 import mark from './assets/applettek-mark.png'
 
 // The top bar: the school portal's logo or Applettek's, Applettek Pro, and the menu.
-export default function Header({ user, portal, pro, onNewChat, onLogout, onHistory, onPro, onAdmin, onPortal, onLeavePortal }) {
+export default function Header({ user, portal, pro, onNewChat, onLogout, onHistory, onPro, onAdmin, onPortal, onLeavePortal, onTheme }) {
   const [open, setOpen] = useState(false)
   const menu = useRef(null)
 
@@ -38,6 +38,7 @@ export default function Header({ user, portal, pro, onNewChat, onLogout, onHisto
             <div className="menu-list">
               <button onClick={choose(onHistory)}>Past history</button>
               <button onClick={choose(onNewChat)}>New chat</button>
+              {onTheme && <button onClick={choose(onTheme)}>🎨 My theme</button>}
               <button onClick={choose(onPro)}>Applettek Pro</button>
               <button onClick={choose(onPortal)}>School portal</button>
               {portal && <button onClick={choose(onLeavePortal)}>Leave {portal.name}</button>}

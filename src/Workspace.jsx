@@ -21,6 +21,9 @@ import ProPage from './ProPage.jsx'
 import AdminPage from './AdminPage.jsx'
 import PortalPage from './PortalPage.jsx'
 import { activePass, proActive, readPro } from './pro.js'
+import { applyTheme, themeFor, themeMessage, themePref } from './themes.js'
+import { ThemeFigure } from './ThemeArt.jsx'
+import { ThemeBuddy, ThemePicker } from './ThemePanel.jsx'
 
 // One workspace per logged-in user, saved in this browser. App shows the sign-in screen to everyone else.
 export default function Workspace({ user, portal, onUsePortal, onLeavePortal, onLogout }) {
@@ -52,6 +55,10 @@ export default function Workspace({ user, portal, onUsePortal, onLeavePortal, on
   const latest = useRef(data)
   latest.current = data
   const level = course(levelId, grade)
+  // The student's theme: a favourite cartoon character (K-12) or a career avatar (college and master's).
+  const theme = themeFor(level.id, data.prefs)
+  const [showTheme, setShowTheme] = useState(false)
+  useEffect(() => applyTheme(theme), [theme.kind, theme.id])
   const messages = data.chats[currentId]?.messages ?? []
   const busy = !!pending[currentId]
   const error = errors[currentId]
@@ -190,8 +197,9 @@ export default function Workspace({ user, portal, onUsePortal, onLeavePortal, on
   return (
     <div className="app">
       <Header user={user} portal={portal} pro={isPro} onNewChat={newChat} onLogout={onLogout} onHistory={() => setShowHistory(true)}
-        onPro={() => setTab('pro')} onAdmin={() => setTab('admin')} onPortal={() => setTab('portal')} onLeavePortal={onLeavePortal} />
+        onPro={() => setTab('pro')} onAdmin={() => setTab('admin')} onPortal={() => setTab('portal')} onLeavePortal={onLeavePortal} onTheme={() => setShowTheme(true)} />
       <aside>
+        <ThemeBuddy theme={theme} onChange={() => setShowTheme(true)} />
         <div className="panel">
           <label>Your level
             <select value={level.id} onChange={(e) => changeLevel(e.target.value)}>
@@ -278,10 +286,13 @@ export default function Workspace({ user, portal, onUsePortal, onLeavePortal, on
         <TodayView data={data} update={update} setPrefs={setPrefs} level={level} classes={classes} onAsk={ask} onDraft={(t) => { setTab('chat'); setDraft(t) }} onPractice={practice} onOpenWeek={() => setTab('week')} chatBusy={busy} user={user} onStudied={studiedToday} />
         </>}
         {tab === 'chat' && <>
+        <div className="chat-area">
+        <ThemeFigure theme={theme} className="chat-buddy" />
         <div className="messages" aria-live="polite">
           {messages.length === 0 && (
             <div className="welcome">
               <h2>What do you want to learn?</h2>
+              {theme.kind !== 'classic' && <p className="theme-hello">{theme.kind === 'kid' ? `${theme.emoji} ${theme.name}: ${themeMessage(theme)}` : `🎯 ${theme.name}: “${themeMessage(theme)}”`}</p>}
               <p>Ask a question, pick a subject, or create a timetable.</p>
               {level.starters.map((s) => <button key={s} onClick={() => send(s)}>{s}</button>)}
             </div>
@@ -297,6 +308,7 @@ export default function Workspace({ user, portal, onUsePortal, onLeavePortal, on
           )}
           <div ref={bottom} />
         </div>
+        </div>
         <Composer draft={draft} setDraft={setDraft} busy={busy} blocked={freeUsedUp(usage) && !isPro} user={user}
           onSend={(text, attachments) => send(text, { attachments })} />
         <p className="note usage">
@@ -308,6 +320,8 @@ export default function Workspace({ user, portal, onUsePortal, onLeavePortal, on
         <p className="note">AI answers can be wrong. Confirm syllabus details with your school.</p>
         </>}
       </main>
+      {showTheme && <ThemePicker levelId={level.id} theme={theme} onClose={() => setShowTheme(false)}
+        onPick={(id) => { setPrefs({ [themePref(level.id)]: id }); setShowTheme(false) }} />}
       {showHistory && (
         <HistoryDialog chats={Object.values(data.chats)} currentId={currentId} onClose={() => setShowHistory(false)}
           onOpen={(id) => { setCurrentId(id); setTab('chat'); setShowHistory(false) }} onDelete={deleteChat} />
