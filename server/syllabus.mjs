@@ -1,13 +1,21 @@
 // Keeps the tutor inside the student's syllabus. Uses the same curriculum as the app (src/curriculum.js).
-import { GRADES, LEVELS, OUT_OF_SYLLABUS, TOPICS, gradeLabel, isOutOfSyllabus } from '../src/curriculum.js'
+import { CLASS_NAME, GRADES, LEVELS, MAX_OWN_CLASSES, OUT_OF_SYLLABUS, TOPICS, gradeLabel, isOutOfSyllabus } from '../src/curriculum.js'
 
 export { OUT_OF_SYLLABUS, isOutOfSyllabus } // the reply text is shared with the app, which shows it as an alert
+export { CLASS_NAME, MAX_OWN_CLASSES } // the student's own class names are checked the same way in the app
 
-// Reads "[Student level: Grade 6, Middle school (6-8)] question" into the student's level, grade and subjects.
+// Reads "[Student level: Grade 6, Middle school (6-8); my classes: Band, Spanish II] question" into the student's
+// level, grade and subjects. Their own classes join the subjects, so questions about them are in the syllabus.
 export function studentContext(message) {
-  const m = /^\s*\[Student level: ([^\]]{1,80})\]\s*([\s\S]*)$/.exec(message)
+  const m = /^\s*\[Student level: ([^\]]{1,600})\]\s*([\s\S]*)$/.exec(message)
   if (!m) return { label: null, levelId: null, grade: null, young: false, subjects: null, question: message.trim() }
-  const label = m[1].trim(), question = m[2].trim()
+  const [levelPart, classPart = ''] = m[1].split(/;\s*my classes:\s*/i)
+  const own = classPart.split(/\s*,\s*(?![^()]*\))/).map((c) => c.trim()).filter((c) => CLASS_NAME.test(c)).slice(0, MAX_OWN_CLASSES)
+  const context = levelContext(levelPart.trim(), m[2].trim())
+  if (own.length) context.subjects = { ...(context.subjects ?? {}), ...Object.fromEntries(own.filter((c) => !context.subjects?.[c]).map((c) => [c, ['(one of the student\'s own classes: help with its schoolwork at this level)']])) }
+  return context
+}
+function levelContext(label, question) {
   const level = LEVELS.find((l) => label === l.label || label.endsWith(`, ${l.label}`))
   const grade = level?.grades?.find((g) => label.startsWith(`${gradeLabel(g)},`)) ?? null
   let subjects = null

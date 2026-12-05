@@ -213,3 +213,47 @@ dialog:has(.plans) { width: min(620px, calc(100vw - 32px)); }
 .card-logo { height: 56px; width: auto; align-self: flex-start; }
 .brand-header { display: flex; align-items: center; gap: 12px; } .header-logo { width: 44px; height: 44px; border-radius: 10px; }
 @media (max-width: 760px) { .signin { grid-template-columns: 1fr; } .signin-intro { padding: 24px 20px; gap: 20px; } .signin-pitch h1 { font-size: 1.6rem; margin-bottom: 14px; } .signin-pitch li { font-size: .92rem; } .card-logo { display: none; } }
+/* Today: what's due, tonight's plan, getting unstuck */
+.today { flex: 1; min-height: 0; overflow-y: auto; display: flex; flex-direction: column; gap: 10px; padding: 2px; }
+.today .box { flex-shrink: 0; }
+.today h2 { margin: 0; font-size: 1.05rem; }
+.tonight-head { display: flex; justify-content: space-between; align-items: center; gap: 10px; flex-wrap: wrap; }
+.tonight { border-left: 4px solid var(--brand); }
+.minutes { display: flex; flex-direction: row; align-items: center; gap: 6px; white-space: nowrap; font-size: .9rem; font-weight: 600; }
+.minutes input { width: 76px; padding: 5px 8px; }
+.plan-list { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 8px; counter-reset: step; }
+.plan-list li { display: grid; grid-template-columns: 64px 1fr auto; gap: 10px; align-items: center; padding: 8px 10px; border: 1px solid var(--line); border-radius: 12px; background: var(--card); }
+.plan-list li.done { opacity: .6; } .plan-list li.done strong { text-decoration: line-through; }
+.plan-list .slot { font-weight: 700; color: var(--brand); text-align: center; background: var(--brand-soft); border-radius: 10px; padding: 6px 4px; font-size: .9rem; }
+.plan-list .what { display: flex; flex-direction: column; min-width: 0; } .plan-list .what small { color: var(--muted); }
+.plan-list .actions button, .row-more .actions button { padding: 4px 10px; font-size: .8rem; }
+.pick-up { margin: 0; }
+.small-tabs button { padding: 4px 10px; font-size: .8rem; }
+.confirm-rows { display: flex; flex-direction: column; gap: 6px; }
+.confirm-row { display: grid; grid-template-columns: 1.1fr 1.6fr 1fr 1.1fr .9fr auto; gap: 6px; align-items: center; }
+.confirm-row input, .confirm-row select { padding: 6px 8px; font-size: .85rem; }
+.confirm-row.needs-date input[type=date] { border-color: #d64545; background: #fff5f5; }
+.confirm-row > button { padding: 4px 8px; }
+.assignments .group-head { font-size: .75rem; font-weight: 700; text-transform: uppercase; letter-spacing: .04em; color: var(--muted); margin-top: 6px; }
+.assignments .group-head.overdue { color: #a31c1c; }
+.assignment-row { display: flex; flex-direction: column; gap: 4px; padding: 6px 8px; border: 1px solid var(--line); border-radius: 10px; border-left: 4px solid #8fa0c8; }
+.assignment-row.hard { border-left-color: #d64545; } .assignment-row.easy { border-left-color: #2f9e55; }
+.row-main { display: flex; align-items: center; gap: 8px; }
+.row-title { flex: 1; min-width: 0; display: flex; flex-direction: column; align-items: flex-start; text-align: left; color: var(--text); padding: 2px; }
+.row-title small { color: var(--muted); font-weight: 400; }
+.due { font-size: .8rem; font-weight: 600; white-space: nowrap; } .due.overdue { color: #a31c1c; } .due.today, .due.tomorrow { color: #b36b00; }
+.next-action { margin: 0 0 0 30px; color: var(--muted); } .next-action strong { color: var(--text); }
+.row-more { margin-left: 30px; } .steps { list-style: none; margin: 4px 0 0; padding: 0; display: flex; flex-direction: column; gap: 3px; }
+.link.danger { color: #a31c1c; }
+.teacher-message textarea { font-size: .85rem; }
+.my-classes { display: flex; flex-direction: column; gap: 6px; margin-top: 4px; border-top: 1px solid var(--line); padding-top: 8px; }
+.chip.own { display: inline-flex; align-items: center; border-radius: 999px; background: #e9f8ee; }
+.chip.own button { background: transparent; border: 0; padding: 4px 4px 4px 10px; font-size: .82rem; }
+.chip.own .remove { padding: 4px 8px 4px 2px; color: var(--muted); }
+.add-class { display: flex; gap: 6px; } .add-class input { padding: 6px 8px; font-size: .85rem; } .add-class button { padding: 6px 12px; }
+@media (max-width: 720px) {
+  .plan-list li { grid-template-columns: 56px 1fr; } .plan-list li .actions { grid-column: 1 / -1; }
+  .confirm-row { grid-template-columns: 1fr 1fr; } .confirm-row > input:nth-child(3) { grid-column: 1 / -1; }
+}
+.stuck-box { grid-column: 1 / -1; border-top: 1px dashed var(--line); padding-top: 8px; }
+.stuck-box .actions button { padding: 5px 12px; font-size: .82rem; }

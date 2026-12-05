@@ -24,7 +24,7 @@ test('each grade has its own subjects, each with at least three topics, and two 
 test('the core US subjects are in every school grade', () => {
   for (const [g, { subjects }] of Object.entries(GRADES)) {
     const names = Object.keys(subjects).join(' | ')
-    assert.match(names, /English/, `grade ${g} has no English`)
+    assert.match(names, /English|Reading/, `grade ${g} has no English or reading`)
     assert.match(names, /Math|Algebra|Geometry|Calculus/, `grade ${g} has no math`)
     assert.match(names, /Science|Biology|Chemistry|Physics/, `grade ${g} has no science`)
     assert.match(names, /Social Studies|History|Government/, `grade ${g} has no social studies`)

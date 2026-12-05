@@ -51,7 +51,7 @@ export function studyNudge(data, today) {
   if (days > 0) return { tone: 'remind', streak: days, sessions, title: `Keep your ${days}-day streak going`, text: `You haven't studied yet today. Even 20 minutes counts.${plan}` }
   if (since == null) return { tone: 'remind', streak: 0, sessions, title: 'Study a little every day', text: `Regular study, even 20 minutes a day, helps you remember more than cramming before a test. Ask the tutor a question or make a study plan to start.${plan}` }
   return { tone: 'warn', streak: 0, sessions, title: `You haven't studied for ${since} days`,
-    text: `Regular study helps you remember what you learn. Try 20 minutes today: ask the tutor a question, or practise a weak topic.${plan}` }
+    text: `Regular study helps you remember what you learn. Try 20 minutes today: ask the tutor a question, or practice a weak topic.${plan}` }
 }
 
 // Whether the daily reminder should go off now: on, past its time, not yet shown today, and no study today.

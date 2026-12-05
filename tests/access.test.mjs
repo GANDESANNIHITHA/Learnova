@@ -24,19 +24,19 @@ test('without logging in, only the sign-in screen is shown', () => {
   const html = page()
   assert.match(html, /Log in to StudyMate/)
   assert.match(html, /type="password"/)
-  for (const part of ['Ask your tutor', 'Study planner', 'Study calendar', 'Your level', 'Past history']) assert.doesNotMatch(html, new RegExp(part))
+  for (const part of ['Ask your tutor', 'What to work on tonight', 'Study planner', 'Study calendar', 'Your level', 'Past history']) assert.doesNotMatch(html, new RegExp(part))
 })
 
 test('after creating an account the app opens, and logging out closes it again', async () => {
   await auth.signUp('student1', 'password123', false)
   let html = page()
   assert.match(html, /Hi, <strong>student1<\/strong>/)
-  assert.match(html, /Ask your tutor/)
+  assert.match(html, /What to work on tonight/) // the Today screen opens first
   assert.doesNotMatch(html, /Log in to StudyMate/)
   auth.logOut()
   html = page()
   assert.match(html, /Log in to StudyMate/)
-  assert.doesNotMatch(html, /Ask your tutor/)
+  assert.doesNotMatch(html, /What to work on tonight/)
 })
 
 test('a wrong password does not open the app', async () => {

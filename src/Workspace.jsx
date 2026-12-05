@@ -2,6 +2,8 @@ import { useEffect, useRef, useState } from 'react'
 import { LEVELS, course, gradeLabel, isOutOfSyllabus } from './curriculum.js'
 import { markActive, reminderDue, studyNudge } from './plan/habits.js'
 import StudyReminder from './StudyReminder.jsx'
+import TodayView from './TodayView.jsx'
+import { CLASS_NAME, MAX_OWN_CLASSES } from './curriculum.js'
 import { atTime, freeUsage, freeUsedUp, sendMessage } from './api.js'
 import { draftAfter, outgoing, withMessage } from './chat.js'
 import { read, write, readJson, newSessionId } from './storage.js'
@@ -20,7 +22,7 @@ export default function Workspace({ user, onLogout }) {
   const dataKey = `studymate.data.${user}`
   const [data, setData] = useState(() => {
     const saved = (dataKey && readJson(dataKey, null)) || {}
-    return { chats: {}, hours: {}, plans: {}, scores: [], active: [], ...saved, prefs: { ...DEFAULT_PREFS, ...saved.prefs } }
+    return { chats: {}, hours: {}, plans: {}, scores: [], active: [], assignments: [], myClasses: [], ...saved, prefs: { ...DEFAULT_PREFS, ...saved.prefs } }
   })
   const [currentId, setCurrentId] = useState(newSessionId)
   const [levelId, setLevelId] = useState(() => read('studymate.level') || 'high')
@@ -31,7 +33,9 @@ export default function Workspace({ user, onLogout }) {
   const [showHistory, setShowHistory] = useState(false)
   const [showPlans, setShowPlans] = useState(false)
   const [usage, setUsage] = useState(freeUsage)
-  const [tab, setTab] = useState('chat')
+  const [tab, setTab] = useState('today')
+  const [newClass, setNewClass] = useState('')
+  const [classNote, setClassNote] = useState('')
   const [focus, setFocus] = useState(null)
   const [tick, setTick] = useState(0)
   const rescheduling = useRef(false)
@@ -111,7 +115,7 @@ export default function Workspace({ user, onLogout }) {
     const files = attachments.map(({ name, type, size, thumb }) => ({ name, type, size, thumb }))
     if (!isRetry) addMessage(id, { role: 'user', text: clean, ...(files.length ? { files } : {}) })
     try {
-      const reply = await sendMessage(id, outgoing(clean, level.label), { attachments })
+      const reply = await sendMessage(id, outgoing(clean, tutorLabel), { attachments })
       addMessage(id, { role: 'tutor', text: reply })
       if (!isOutOfSyllabus(reply)) studiedToday() // asking the tutor about the syllabus counts as a study day
     } catch (e) {
@@ -128,6 +132,19 @@ export default function Workspace({ user, onLogout }) {
   const moved = Object.values(data.plans).filter((p) => p.unseen)
   const update = (change) => setData((d) => ({ ...d, ...change(d) }))
   const setPrefs = (patch) => setData((d) => ({ ...d, prefs: { ...d.prefs, ...patch } }))
+  // The student's own classes ("Algebra I Honors", "Band") sit beside their grade's subjects, and the tutor accepts them.
+  const myClasses = data.myClasses ?? []
+  const classes = [...new Set([...level.subjects, ...myClasses])]
+  const tutorLabel = myClasses.length ? `${level.label}; my classes: ${myClasses.join(', ')}` : level.label
+  function addClass(e) {
+    e.preventDefault()
+    const name = newClass.trim().replace(/\s+/g, ' ')
+    if (!CLASS_NAME.test(name)) return setClassNote('Use 2-40 letters, numbers and simple punctuation, like "AP U.S. History" or "Spanish II".')
+    if (classes.some((c) => c.toLowerCase() === name.toLowerCase())) return setClassNote(`${name} is already in your list.`)
+    if (myClasses.length >= MAX_OWN_CLASSES) return setClassNote(`You can add up to ${MAX_OWN_CLASSES} of your own classes.`)
+    setData((d) => ({ ...d, myClasses: [...(d.myClasses ?? []), name] }))
+    setNewClass(''); setClassNote('')
+  }
   const studiedToday = () => setData((d) => ({ ...d, active: markActive(d.active, dateKey()) }))
 
   function deleteChat(id) {
@@ -167,6 +184,22 @@ export default function Workspace({ user, onLogout }) {
               <button key={s} disabled={busy} onClick={() => ask(`Show me the ${s} syllabus`)}>{s}</button>
             ))}
           </div>
+          <div className="my-classes">
+            <strong className="small">My classes</strong>
+            {myClasses.length > 0 && (
+              <div className="chips">
+                {myClasses.map((c) => (
+                  <span key={c} className="chip own"><button disabled={busy} onClick={() => ask(`Help me get started in my ${c} class: what is it usually about at my level?`)}>{c}</button>
+                    <button className="remove" aria-label={`Remove ${c}`} onClick={() => setData((d) => ({ ...d, myClasses: d.myClasses.filter((x) => x !== c) }))}>✕</button></span>
+                ))}
+              </div>
+            )}
+            <form className="add-class" onSubmit={addClass}>
+              <input value={newClass} onChange={(e) => setNewClass(e.target.value)} placeholder="Add my own class, e.g. Algebra I Honors" aria-label="Add my own class" maxLength={40} />
+              <button disabled={!newClass.trim()}>Add</button>
+            </form>
+            {classNote && <p className="small form-error" role="status">{classNote}</p>}
+          </div>
         </div>
         <StudyCalendar hours={data.hours} plans={data.plans} onSave={saveHours} />
         <section className="panel">
@@ -174,10 +207,11 @@ export default function Workspace({ user, onLogout }) {
           <p className="hint small">Plans that fit your scores, holidays, weather and trips, with reminders.</p>
           <button className="primary" onClick={() => setTab('plan')}>Open planner</button>
         </section>
-        <datalist id="subjects">{level.subjects.map((s) => <option key={s} value={s} />)}</datalist>
+        <datalist id="subjects">{classes.map((s) => <option key={s} value={s} />)}</datalist>
       </aside>
       <main>
         <div className="tabs">
+          <button className={tab === 'today' ? 'on' : ''} aria-pressed={tab === 'today'} onClick={() => setTab('today')}>Today</button>
           <button className={tab === 'chat' ? 'on' : ''} aria-pressed={tab === 'chat'} onClick={() => setTab('chat')}>Chat</button>
           <button className={tab === 'plan' ? 'on' : ''} aria-pressed={tab === 'plan'} onClick={() => setTab('plan')}>Study planner</button>
         </div>
@@ -193,8 +227,11 @@ export default function Workspace({ user, onLogout }) {
           </div>
         ))}
         {tab === 'plan' && <Planner key={focus?.at ?? 'plans'} focus={focus?.id} level={level} data={data} update={update} onAsk={ask} chatBusy={busy} />}
-        {tab === 'chat' && <>
+        {tab === 'today' && <>
         <StudyReminder data={data} today={dateKey()} prefs={data.prefs} setPrefs={setPrefs} onPlan={() => setTab('plan')} onStudied={studiedToday} />
+        <TodayView data={data} update={update} setPrefs={setPrefs} level={level} classes={classes} onAsk={ask} onDraft={(t) => { setTab('chat'); setDraft(t) }} chatBusy={busy} user={user} onStudied={studiedToday} />
+        </>}
+        {tab === 'chat' && <>
         <div className="messages" aria-live="polite">
           {messages.length === 0 && (
             <div className="welcome">

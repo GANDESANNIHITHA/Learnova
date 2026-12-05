@@ -17,7 +17,8 @@ export const gradeLabel = (g) => (g === 'K' ? 'Kindergarten' : `Grade ${g}`)
 export const GRADES = {
   K: {
     subjects: {
-      'English Language Arts': ['Letters and sounds', 'Rhyming words', 'Sight words', 'Listening to stories', 'Writing letters and names'],
+      'Reading and Phonics': ['Letters and sounds', 'Rhyming words', 'Sight words', 'Listening to stories'],
+      Handwriting: ['Holding a pencil', 'Writing letters', 'Writing my name', 'Spacing words'],
       Math: ['Counting to 100', 'Numbers 0 to 20', 'Adding and subtracting within 10', 'Comparing numbers', 'Shapes'],
       Science: ['Pushes and pulls', 'Weather', 'What plants and animals need', 'Sunlight and warmth'],
       'Social Studies': ['Me and my family', 'Rules and community helpers', 'Maps of my school', 'Holidays and traditions'],
@@ -29,7 +30,8 @@ export const GRADES = {
   },
   1: {
     subjects: {
-      'English Language Arts': ['Phonics and blends', 'Reading short stories', 'Capital letters and periods', 'Writing sentences', 'Retelling a story'],
+      'Reading and Phonics': ['Phonics and blends', 'Reading short stories', 'Retelling a story', 'Sight words'],
+      Handwriting: ['Neat letters', 'Capital letters and periods', 'Writing sentences', 'Spacing words'],
       Math: ['Adding and subtracting within 20', 'Place value: tens and ones', 'Comparing two-digit numbers', 'Measuring length', 'Telling time to the half hour'],
       Science: ['Light and sound', 'Plant and animal parts', 'Parents and young', 'Patterns in the sky'],
       'Social Studies': ['Families now and long ago', 'Neighborhoods', 'Needs and wants', 'American symbols'],
@@ -41,7 +43,8 @@ export const GRADES = {
   },
   2: {
     subjects: {
-      'English Language Arts': ['Long and short vowels', 'Reading fluency', 'Nouns, verbs and adjectives', 'Writing a paragraph', 'Main idea'],
+      'Reading and Phonics': ['Long and short vowels', 'Reading fluency', 'Main idea', 'Nouns, verbs and adjectives'],
+      Handwriting: ['Neat sentences', 'Writing a paragraph', 'Starting cursive', 'Spelling patterns'],
       Math: ['Adding and subtracting within 100', 'Place value to 1,000', 'Money', 'Time to 5 minutes', 'Picture and bar graphs'],
       Science: ['Properties of materials', 'Plants need water and light', 'Habitats', 'Changes to land: wind and water'],
       'Social Studies': ['Communities', 'Maps and globes', 'Goods and services', 'Famous Americans'],
@@ -131,6 +134,7 @@ export const GRADES = {
       'World History': ['Ancient civilizations', 'Middle Ages', 'Renaissance', 'Age of exploration', 'Revolutions'],
       'Computer Science': ['Programming', 'Algorithms', 'Data', 'Cybersecurity'],
       'Health and PE': ['Personal fitness', 'Nutrition', 'Mental health', 'First aid'],
+      'Career and Technical Education': ['Career exploration', 'Workplace skills', 'Intro to a career pathway', 'Digital literacy'],
       'World Language I': ['Greetings and introductions', 'Present tense', 'Everyday vocabulary', 'Culture'],
     },
     starters: ['How do I factor x² + 5x + 6?', 'What happens during mitosis?'],
@@ -143,6 +147,7 @@ export const GRADES = {
       'World History II': ['Industrial Revolution', 'Imperialism', 'World wars', 'Cold War', 'Globalization'],
       'Computer Science': ['Object-oriented programming', 'Data structures', 'Web basics', 'AP CS Principles topics'],
       'Health and PE': ['Wellness', 'Fitness', 'Healthy relationships', 'Decision making'],
+      'Career and Technical Education': ['Career pathway courses', 'Technical projects', 'Workplace safety', 'Teamwork and communication'],
       'World Language II': ['Past tenses', 'Travel and directions', 'Reading short texts', 'Conversation'],
     },
     starters: ['How do I prove two triangles are congruent?', 'How do I balance a chemical equation?'],
@@ -154,6 +159,7 @@ export const GRADES = {
       Physics: ['Motion', 'Forces', 'Energy', 'Waves', 'Electricity'],
       'US History': ['Colonial era', 'Revolution', 'Civil War', 'World wars', 'Modern America'],
       'SAT/ACT Prep': ['Reading', 'Writing and language', 'Math', 'Test strategies'],
+      'Career and Technical Education': ['Advanced pathway courses', 'Industry certifications', 'Internships and work-based learning', 'Portfolio'],
       'Computer Science': ['AP Computer Science A topics', 'Algorithms', 'Recursion', 'Projects'],
       'World Language III': ['Subjunctive and complex tenses', 'Literature', 'Culture', 'Presentations'],
     },
@@ -167,6 +173,7 @@ export const GRADES = {
       'US Government': ['The Constitution', 'Three branches', 'Elections', 'Civil rights and liberties'],
       Economics: ['Supply and demand', 'Markets', 'Money and banking', 'Personal finance'],
       'Environmental Science': ['Ecosystems', 'Population', 'Energy resources', 'Pollution', 'Climate change'],
+      'Career and Technical Education': ['Capstone project', 'Industry certifications', 'Resumes and interviews', 'College and career planning'],
       'World Language IV': ['Advanced conversation', 'Literature', 'Writing essays', 'AP exam skills'],
     },
     starters: ['What is a derivative, simply?', 'How do I write a strong college essay?'],
@@ -197,6 +204,11 @@ export function course(levelId, grade) {
   const { subjects, starters } = GRADES[g]
   return { ...level, grade: g, label: `${gradeLabel(g)}, ${level.label}`, subjects: Object.keys(subjects), topics: subjects, starters }
 }
+
+// The student's own classes ("Algebra I Honors", "AP U.S. History", "Band"): short names of ordinary characters only.
+// The app checks them when they are added, and the tutor accepts questions about them (see server/syllabus.mjs).
+export const CLASS_NAME = /^[\p{L}\p{N} &+.,'()/-]{2,40}$/u
+export const MAX_OWN_CLASSES = 12
 
 // The tutor's fixed reply to questions outside the student's syllabus (see server/syllabus.mjs).
 // The app shows it as an out-of-syllabus alert, and the tutor does not count it as a free question.

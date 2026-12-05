@@ -30,7 +30,7 @@ export default function SignIn({ onDone }) {
           <ul>
             <li><span aria-hidden="true">✦</span>An AI tutor that explains step by step, at your grade</li>
             <li><span aria-hidden="true">◎</span>Study plans that fit your exams, scores and holidays</li>
-            <li><span aria-hidden="true">↗</span>Find weak topics from low marks and practise them</li>
+            <li><span aria-hidden="true">↗</span>Find weak topics from low marks and practice them</li>
           </ul>
         </div>
       </section>
