@@ -5,6 +5,7 @@ import {
   nextAction, parsePasted, planTonight, rubricChecklist, stuckPrompt, testPrompt,
 } from './plan/assignments.js'
 import { rehearsals } from './lifeSkills.js'
+import { isSunday, lateDaySplit, prettyTime, weekStart } from './plan/week.js'
 import StartHere from './StartHere.jsx'
 
 // Today: what's due, what to work on first tonight, and how to get unstuck.
@@ -26,7 +27,7 @@ function StuckBox({ a, onAsk, onDraft, onPractice, chatBusy, onClose }) {
   )
 }
 
-export default function TodayView({ data, update, setPrefs, level, classes, onAsk, onDraft, onPractice, chatBusy, user, onStudied }) {
+export default function TodayView({ data, update, setPrefs, level, classes, onAsk, onDraft, onPractice, onOpenWeek, chatBusy, user, onStudied }) {
   const [stuck, setStuck] = useState(null)
   const today = dateKey()
   const assignments = data.assignments ?? []
@@ -35,7 +36,9 @@ export default function TodayView({ data, update, setPrefs, level, classes, onAs
   const last = log?.date === today ? log.previous : log // the plan from the last day StudyMate was open
   const missed = missedFromLast(last, assignments, today)
   const rehearse = rehearsals(assignments, today).slice(0, Math.floor(minutes / 10)) // 5 minutes each, when there's time for more than that
-  const plan = planTonight(assignments, today, minutes - rehearse.length * 5, { carried: missed.map((a) => a.id) })
+  // A late practice or activity day: only work due by tomorrow tonight, so the student can keep their bedtime.
+  const late = data.prefs.lateDay === today ? lateDaySplit(assignments, today) : null
+  const plan = planTonight(late ? late.keep : assignments, today, minutes - rehearse.length * 5, { carried: missed.map((a) => a.id) })
   const doneTonight = new Set(log?.date === today ? log.done ?? [] : [])
   const items = plan.items.map((i) => ({ ...i, a: assignments.find((a) => a.id === i.id) }))
   const planKey = JSON.stringify(plan.items.map(({ id, minutes: m }) => [id, m]))
@@ -71,6 +74,10 @@ export default function TodayView({ data, update, setPrefs, level, classes, onAs
 
   return (
     <div className="today">
+      {isSunday(today) && !data.weeks?.[weekStart(today)]?.reflection?.savedAt && (
+        <div className="banner sunday" role="status"><span><strong>It's Sunday.</strong> What did you learn, who did you help, and what did you enjoy this week?</span>
+          <span className="actions"><button onClick={onOpenWeek}>Reflect on my week</button></span></div>
+      )}
       {level.id === 'elem' && <p className="banner">Plan this together with a parent or teacher: short steps work best.</p>}
       {missed.length > 0 && (
         <div className="banner moved" role="status">
@@ -84,6 +91,7 @@ export default function TodayView({ data, update, setPrefs, level, classes, onAs
       <section className="box tonight" aria-label="Tonight's plan">
         <div className="tonight-head">
           <h2>What to work on tonight</h2>
+          <label className="check small late-day"><input type="checkbox" checked={!!late} onChange={(e) => setPrefs({ lateDay: e.target.checked ? today : '' })} /> Late practice or activity today</label>
           <label className="minutes">I have
             <input type="number" min="5" max="300" step="5" value={minutes} onChange={(e) => setPrefs({ tonightMinutes: Math.max(0, Math.min(300, Number(e.target.value) || 0)) })} />
             minutes
@@ -124,6 +132,7 @@ export default function TodayView({ data, update, setPrefs, level, classes, onAs
               })}
             </ol>
           )}
+        {late && <p className="small late-note">Late day: only work due by tomorrow is planned tonight{late.moved.length ? `. Moved to tomorrow: ${late.moved.map((a) => a.title).join(', ')}` : ''}. Keep your {prettyTime(data.prefs.bedtime ?? '21:30')} bedtime.</p>}
         {items.length > 0 && plan.left > 0 && <p className="hint small">That leaves {plan.left} minutes free: take a break, or read ahead.</p>}
         {plan.later.length > 0 && items.length > 0 && <p className="small pick-up"><strong>Pick up tomorrow:</strong> {plan.later.map((a) => (isBig(a) ? nextAction(a) : a.title)).join('; ')}.</p>}
       </section>

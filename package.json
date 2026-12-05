@@ -7,7 +7,7 @@
     "dev": "vite",
     "auto": "node scripts/auto-publish.mjs",
     "build": "vite build",
-    "test": "node --test tests/access.test.mjs tests/assignments.test.mjs tests/attachments.test.mjs tests/habits.test.mjs tests/lifeSkills.test.mjs tests/voice.test.mjs tests/startHere.test.mjs tests/syllabus.test.mjs tests/curriculum.test.mjs tests/improve.test.mjs tests/plan.test.mjs tests/tutor.test.mjs tests/chat.test.mjs",
+    "test": "node --test tests/access.test.mjs tests/assignments.test.mjs tests/attachments.test.mjs tests/habits.test.mjs tests/lifeSkills.test.mjs tests/voice.test.mjs tests/startHere.test.mjs tests/week.test.mjs tests/syllabus.test.mjs tests/curriculum.test.mjs tests/improve.test.mjs tests/plan.test.mjs tests/tutor.test.mjs tests/chat.test.mjs",
     "test:chat": "node --test tests/tutor.test.mjs tests/chat.test.mjs",
     "tutor": "node --env-file-if-exists=.env server/index.mjs",
     "preview": "vite preview", "build:single": "vite build -c vite.standalone.config.js"
