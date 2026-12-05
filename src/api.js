@@ -29,7 +29,26 @@ function statusMessage(status) {
   return `The tutor service returned an error (${status}).`
 }
 
-async function post(body, timeout) {
+// The free Render tutor sleeps after about 15 quiet minutes and takes up to a minute to wake. While it wakes (or during
+// a short hiccup), the browser gets no readable answer, so the question is sent again a few times, about a minute in all.
+export const WAKE_DELAYS = [3000, 5000, 8000, 12000, 15000, 15000]
+export const UNREACHABLE = 'The tutor is waking up or can\'t be reached right now. Wait a moment, then press Try again. If it keeps happening, check your internet connection.'
+const pause = (ms) => new Promise((done) => setTimeout(done, ms))
+const unreachable = () => Object.assign(new Error(UNREACHABLE), { unreachable: true })
+
+// `onWait(attempt)` is called each time the tutor couldn't be reached and the question will be sent again.
+async function post(body, timeout, { onWait, wakeDelays = WAKE_DELAYS } = {}) {
+  for (let attempt = 0; ; attempt++) {
+    try { return await postOnce(body, timeout) } catch (e) {
+      if (!e.unreachable || attempt >= wakeDelays.length) throw e
+      onWait?.(attempt + 1)
+      wakeTutor()
+      await pause(wakeDelays[attempt])
+    }
+  }
+}
+
+async function postOnce(body, timeout) {
   if (!CHAT_URL) throw new Error('VITE_CHAT_URL is not set. Add it to your .env file.')
   const controller = new AbortController()
   const timer = setTimeout(() => controller.abort(), timeout)
@@ -50,6 +69,8 @@ async function post(body, timeout) {
       e.limited = true
       throw e
     }
+    // A gateway page instead of the tutor's own answer: the server is starting up or restarting.
+    if (!res.ok && data === undefined && [502, 503, 504].includes(res.status)) throw unreachable()
     if (!res.ok) {
       // Our own tutor explains the problem; other services only give a number.
       throw new Error(data?.tutor && typeof data.error === 'string' ? data.error : statusMessage(res.status))
@@ -58,7 +79,7 @@ async function post(body, timeout) {
     return data
   } catch (e) {
     if (e.name === 'AbortError') throw new Error('The tutor took too long to answer. Please try again.')
-    if (e instanceof TypeError) throw new Error('Could not reach the tutor. Check your connection.')
+    if (e instanceof TypeError) throw unreachable() // no answer the browser could read: asleep, waking, or offline
     throw e
   } finally {
     clearTimeout(timer)
@@ -74,17 +95,18 @@ export function wakeTutor() {
 
 // The tutor can turn recordings into text (StudyMate's own tutor: hosted, or inside `npm run dev`).
 export const canTranscribe = /^(https?:\/\/.+)?\/(api\/)?chat$/.test(CHAT_URL ?? '')
-export async function transcribeAudio(blob, { timeout = 60000 } = {}) {
-  const data = await post({ action: 'transcribe', audio: { type: blob.type, data: await toBase64(blob) } }, timeout)
+export async function transcribeAudio(blob, { timeout = 60000, onWait } = {}) {
+  const data = await post({ action: 'transcribe', audio: { type: blob.type, data: await toBase64(blob) } }, timeout, { onWait })
   if (typeof data?.text !== 'string') throw new Error('Your recording could not be turned into text. Please type your question instead.')
   return data.text.trim()
 }
 
 // `attachments`: photos and files from prepareFile(), as [{ name, type, data }].
-export async function sendMessage(sessionId, chatInput, { timeout = 90000, attachments = [] } = {}) {
+// `onWait(attempt)`: the tutor is waking up and the question will be sent again (to tell the student).
+export async function sendMessage(sessionId, chatInput, { timeout = 90000, attachments = [], onWait, wakeDelays } = {}) {
   const token = readJson(USAGE, null)?.token
   const files = attachments.map(({ name, type, data }) => ({ name, type, data }))
-  const data = await post({ action: 'sendMessage', sessionId, chatInput, visitorId: visitorId(), ...(token ? { usage: token } : {}), ...(files.length ? { attachments: files } : {}) }, timeout)
+  const data = await post({ action: 'sendMessage', sessionId, chatInput, visitorId: visitorId(), ...(token ? { usage: token } : {}), ...(files.length ? { attachments: files } : {}) }, timeout, { onWait, wakeDelays })
   const item = Array.isArray(data) ? data[0] : data
   const reply = [item?.output, item?.text].find((r) => r != null && r !== '')
   if (reply !== undefined && typeof reply !== 'string') throw new Error('The tutor sent an answer that could not be read. Please try again.')

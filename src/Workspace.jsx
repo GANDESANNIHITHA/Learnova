@@ -30,6 +30,7 @@ export default function Workspace({ user, onLogout }) {
   const [grade, setGrade] = useState(() => read('studymate.grade'))
   const [draft, setDraft] = useState('')
   const [pending, setPending] = useState({})
+  const [waking, setWaking] = useState({}) // chats whose question is waiting for the sleeping tutor to wake
   const [errors, setErrors] = useState({})
   const [showHistory, setShowHistory] = useState(false)
   const [showPlans, setShowPlans] = useState(false)
@@ -116,13 +117,14 @@ export default function Workspace({ user, onLogout }) {
     const files = attachments.map(({ name, type, size, thumb }) => ({ name, type, size, thumb }))
     if (!isRetry) addMessage(id, { role: 'user', text: clean, ...(files.length ? { files } : {}) })
     try {
-      const reply = await sendMessage(id, outgoing(clean, tutorLabel), { attachments })
+      const reply = await sendMessage(id, outgoing(clean, tutorLabel), { attachments, onWait: () => setWaking((w) => ({ ...w, [id]: true })) })
       addMessage(id, { role: 'tutor', text: reply })
       if (!isOutOfSyllabus(reply)) studiedToday() // asking the tutor about the syllabus counts as a study day
     } catch (e) {
       setErrors((all) => ({ ...all, [id]: { message: e.message, text: clean, attachments, limited: !!e.limited } }))
     } finally {
       setPending((p) => ({ ...p, [id]: false }))
+      setWaking((w) => ({ ...w, [id]: false }))
       setUsage(freeUsage())
     }
   }
@@ -255,7 +257,7 @@ export default function Workspace({ user, onLogout }) {
             </div>
           )}
           {messages.map((m, i) => <Message key={`${currentId}-${i}`} {...m} />)}
-          {busy && <div className="msg tutor"><div className="bubble typing">Thinking…</div></div>}
+          {busy && <div className="msg tutor"><div className="bubble typing">{waking[currentId] ? 'Waking up the tutor… It sleeps when nobody has used it for a while, so this can take up to a minute.' : 'Thinking…'}</div></div>}
           {error && (
             <div className="error" role="alert">
               <span>{error.message}</span>

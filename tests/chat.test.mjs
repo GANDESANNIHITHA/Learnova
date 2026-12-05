@@ -67,7 +67,7 @@ test('8. a slow tutor times out', async () => {
   await assert.rejects(ask(() => {}, { timeout: 200 }), /too long/)
 })
 test('9. a dropped connection gives a clear message', async () => {
-  await assert.rejects(ask((res) => res.destroy()), /Could not reach the tutor/)
+  await assert.rejects(ask((res) => res.destroy(), { wakeDelays: [] }), /waking up or can't be reached/)
 })
 test('10. works again after a failure', async () => {
   await assert.rejects(ask(json({}, 500)))
@@ -129,7 +129,7 @@ test('21. only sending the question box empties it', async () => {
 test('22. an answer that stalls or drops halfway is not called damaged', async () => {
   const half = (end) => (res) => { res.writeHead(200, { 'Content-Type': 'application/json' }); res.write('{"output": "half'); end?.(res) }
   await assert.rejects(ask(half(), { timeout: 300 }), /too long/)
-  await assert.rejects(ask(half((res) => setTimeout(() => res.destroy(), 50))), /Could not reach the tutor/)
+  await assert.rejects(ask(half((res) => setTimeout(() => res.destroy(), 50)), { wakeDelays: [] }), /waking up or can't be reached/)
 })
 test('23. our own tutor explains its problems', async () => {
   await assert.rejects(ask(json({ tutor: true, error: 'The tutor has no Gemini key yet.' }, 503)), /no Gemini key/)
@@ -234,4 +234,22 @@ test('31. photos go with the question, and a photo-only chat gets a title', asyn
   const { withMessage } = await vite.ssrLoadModule('/src/chat.js')
   assert.equal(withMessage({}, 'c1', { role: 'user', text: '', files: [{ name: 'hw.jpg' }] }).c1.title, 'hw.jpg')
   assert.equal(api.canTranscribe, true)
+})
+// The fake tutor also sees the app's wake-up pings (GET /health); only the questions (POST) are counted here.
+const questions = () => got.filter((g) => g.method === 'POST').length
+const onQuestion = (handle) => (res) => (got.at(-1).method === 'POST' ? handle(res, questions()) : json({ ok: true })(res))
+test('32. a sleeping or waking tutor: the question is sent again until it answers, and the student is told', async () => {
+  const waits = []
+  const reply = await ask(onQuestion((res, n) => (n < 3 ? res.destroy() : json({ output: 'awake now' })(res))), { wakeDelays: [5, 5, 5], onWait: (n) => waits.push(n) })
+  assert.equal(reply, 'awake now')
+  assert.equal(questions(), 3)
+  assert.deepEqual(waits, [1, 2])
+  assert.ok(got.some((g) => g.method === 'GET' && g.url === '/health')) // it tried to wake the tutor
+})
+test("33. a gateway page while the server restarts is retried; the tutor's own errors are not", async () => {
+  assert.equal(await ask(onQuestion((res, n) => (n === 1 ? raw('<html>Service waking up</html>', 503)(res) : json({ output: 'ok' })(res))), { wakeDelays: [5] }), 'ok')
+  assert.equal(questions(), 2)
+  await assert.rejects(ask(onQuestion((res) => json({ tutor: true, error: 'The tutor has used up its Gemini quota for now.' }, 503)(res)), { wakeDelays: [5, 5] }), /Gemini quota/)
+  assert.equal(questions(), 1) // a real answer from the tutor is shown, not retried
+  await assert.rejects(ask((res) => res.destroy(), { wakeDelays: [5, 5] }), /waking up or can't be reached.*Try again/)
 })
