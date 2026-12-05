@@ -13,3 +13,10 @@ export function newRequest(fields, random = (n) => crypto.getRandomValues(new Ui
   const b64 = (bytes) => btoa(String.fromCharCode(...bytes)).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, '')
   return { id: `pro-${b64(random(12))}`, claim: b64(random(32)), created: Date.now(), status: 'sending', ...fields }
 }
+
+// "One-time payment · Approximately 4 months of access (120 days)": the plan's terms, in months when it is 2 or more.
+export function accessTerms(plan) {
+  const months = Math.round(plan.days / 30)
+  const access = months >= 2 ? `Approximately ${months} months of access (${plan.days} days)` : `${plan.days} days of access`
+  return `${plan.oneTime ? 'One-time payment' : 'Payment'} · ${access}`
+}

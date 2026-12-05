@@ -5,6 +5,7 @@ import StudyReminder from './StudyReminder.jsx'
 import TodayView from './TodayView.jsx'
 import LifeSkillsView from './LifeSkillsView.jsx'
 import MyWeekView from './MyWeekView.jsx'
+import EarnView from './EarnView.jsx'
 import { CLASS_NAME, MAX_OWN_CLASSES, suggestClasses } from './curriculum.js'
 import { atTime, freeUsage, freeUsedUp, sendMessage } from './api.js'
 import { draftAfter, outgoing, withMessage } from './chat.js'
@@ -274,6 +275,7 @@ export default function Workspace({ user, portal, onUsePortal, onLeavePortal, on
           <button className={tab === 'plan' ? 'on' : ''} aria-pressed={tab === 'plan'} onClick={() => setTab('plan')}>Study planner</button>
           <button className={tab === 'skills' ? 'on' : ''} aria-pressed={tab === 'skills'} onClick={() => setTab('skills')}>Life skills</button>
           <button className={tab === 'week' ? 'on' : ''} aria-pressed={tab === 'week'} onClick={() => setTab('week')}>My week</button>
+          <button className={tab === 'earn' ? 'on' : ''} aria-pressed={tab === 'earn'} onClick={() => setTab('earn')}>Earn</button>
         </div>
         {saveFailed && <p className="form-error" role="alert">Your browser couldn't save data. It will be lost when you close this page.</p>}
         {moved.map((p) => (
@@ -290,6 +292,7 @@ export default function Workspace({ user, portal, onUsePortal, onLeavePortal, on
         {tab === 'admin' && <AdminPage />}
         {tab === 'portal' && <PortalPage onUse={async (slug) => { await onUsePortal(slug).catch(() => {}); setTab('today') }} />}
         {tab === 'week' && <MyWeekView data={data} update={update} setPrefs={setPrefs} level={level} classes={classes} onAsk={ask} chatBusy={busy} />}
+        {tab === 'earn' && <EarnView data={data} update={update} level={level} today={dateKey()} />}
         {tab === 'skills' && <LifeSkillsView progress={data.lifeSkills} setProgress={(fn) => setData((d) => ({ ...d, lifeSkills: fn(d.lifeSkills ?? {}) }))} focus={skillFocus} coach={coach} onSchedule={addAssignment} level={level} />}
         {tab === 'plan' && <Planner key={focus?.at ?? 'plans'} focus={focus?.id} level={level} data={data} update={update} onAsk={ask} chatBusy={busy} />}
         {tab === 'dashboard' && <div className="dash-scroll">

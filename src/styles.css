@@ -573,3 +573,47 @@ dialog:has(.theme-grid) { width: min(560px, calc(100vw - 32px)); }
 @keyframes dash-pop { 0% { transform: scale(.7) } 70% { transform: scale(1.08) } 100% { transform: scale(1) } }
 @media (prefers-reduced-motion: reduce) { .dash-flame.lit span, .dash-badges li.new { animation: none; } }
 @media (max-width: 800px) { .dash-grid { grid-template-columns: 1fr; } .dash-hero { flex-wrap: wrap; } .dash-figure { width: 64px; height: 64px; } }
+
+/* Earn: part-time jobs and earnings */
+.earn { flex: 1; min-height: 0; overflow-y: auto; display: flex; flex-direction: column; gap: 10px; padding: 2px; }
+.earn .box { flex-shrink: 0; }
+.earn h2 { margin: 0; font-size: 1.05rem; } .earn h3 { margin: 2px 0 6px; font-size: 1rem; }
+.earn p { margin: 4px 0; } .earn ul { margin: 4px 0; padding-left: 20px; }
+.earn-age { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 8px; }
+.earn-age-form label { max-width: 260px; }
+.earn-locked { background: #f6f2ff; border-color: #ddd2fb; }
+.earn-parent { background: #fff4d6; border-color: #f0c75e; }
+.earn-filters { display: flex; flex-wrap: wrap; align-items: flex-end; gap: 14px; flex-shrink: 0; }
+.earn-filters select { width: auto; }
+.job-cards { display: grid; grid-template-columns: repeat(auto-fill, minmax(230px, 1fr)); gap: 10px; flex-shrink: 0; }
+.job-card { display: flex; flex-direction: column; gap: 2px; }
+.job-card h3 { margin: 0; }
+.job-card.locked { opacity: .72; }
+.job-card .pill { text-transform: none; align-self: flex-start; margin-top: auto; }
+.job-pay { font-weight: 700; color: var(--brand); } .job-pay .hint { font-weight: 400; font-size: .75rem; }
+.integrity-list { list-style: none; padding: 0 !important; display: grid; gap: 6px; font-size: .9rem; }
+.integrity-list li::before { content: '✓ '; color: #15803d; font-weight: 700; }
+.earn-stats { display: grid; grid-template-columns: repeat(auto-fit, minmax(140px, 1fr)); gap: 10px; flex-shrink: 0; }
+.earn-stats .stat { background: var(--brand-soft); border-radius: 12px; padding: 10px 12px; display: flex; flex-direction: column; }
+.earn-stats strong { font-size: 1.3rem; } .earn-stats small { color: var(--muted); font-size: .78rem; }
+.earn-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(170px, 1fr)); gap: 10px; margin-bottom: 8px; }
+.earn-goal progress { width: 100%; height: 14px; accent-color: var(--brand); }
+.earn-log-head { display: flex; justify-content: space-between; align-items: center; gap: 8px; }
+.earn-table { width: 100%; } .earn-table th, .earn-table td { text-align: left; padding: 6px 8px; border-bottom: 1px solid var(--line); }
+
+/* Dashboard: daily motivation quote */
+.dash-quote { border-left: 5px solid var(--brand); background: linear-gradient(135deg, var(--brand-soft), #fff); }
+.dash-quote h3 { margin: 0 0 6px; font-size: 1rem; }
+.dash-quote blockquote { margin: 0; }
+.dash-quote blockquote p { margin: 0; font-size: 1.12rem; font-style: italic; line-height: 1.45; }
+.dash-quote footer { margin-top: 4px; color: var(--muted); font-size: .85rem; }
+.dash-quote .link { margin-top: 6px; font-size: .85rem; }
+.earn-source-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(200px, 1fr)); gap: 10px; }
+.earn-source { background: var(--brand-soft); border-radius: 12px; padding: 8px 12px; }
+.earn-source.locked { opacity: .6; }
+
+/* Sign-in: the name and "Learn. Grow. Earn with Integrity." sit below the logo */
+.signin-intro .brand { flex-direction: column; align-items: flex-start; gap: 10px; }
+.card-brand { margin: -4px 0 4px; } .card-brand strong { display: block; font-size: 1.05rem; color: var(--brand); }
+.card-brand small { display: block; color: var(--muted); font-size: .85rem; font-weight: 600; }
+@media (max-width: 760px) { .card-brand { display: none; } }

@@ -27,6 +27,7 @@ test('without logging in, only the sign-in screen is shown', () => {
   assert.match(html, /<svg class="study-buddy " viewBox="0 0 440 320" role="img" aria-label="A student studying at a desk/) // the focused-student illustration
   for (const c of ["Doctor", "Engineer", "Coder", "Artist", "Scientist"]) assert.match(html, new RegExp("Future " + c))
   assert.match(html, /Focus today. Build your dream career tomorrow./)
+  assert.match(html, /class="card-logo"[^>]*\/><p class="card-brand"><strong>Applettek AI Students<\/strong><small>Learn\. Grow\. Earn with Integrity\.<\/small>/) // below the logo
   for (const part of ['Ask your tutor', 'What to work on tonight', 'Study planner', 'Study calendar', 'Your level', 'Past history']) assert.doesNotMatch(html, new RegExp(part))
 })
 
@@ -36,6 +37,8 @@ test('after creating an account the app opens, and logging out closes it again',
   assert.match(html, /Hi, <strong>student1<\/strong>/)
   assert.match(html, /Welcome to your dashboard, student1! 🎉/) // each student's own dashboard opens first
   assert.match(html, /My streak calendar/)
+  assert.match(html, /Daily motivation<\/h3><blockquote><p>“[^”]+”<\/p><footer>— [^<]+<\/footer>/) // a quote with its author
+  assert.match(html, /aria-pressed="false">Earn<\/button>/) // the Earn tab for part-time jobs
   assert.doesNotMatch(html, /Log in to Learnova/)
   auth.logOut()
   html = page()

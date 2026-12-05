@@ -25,7 +25,7 @@ export default function SignIn({ onDone, portal }) {
       <section className="signin-intro">
         <div className="brand">
           <span className="logo-badge"><img src={portal?.logo || logo} alt={portal?.name ?? 'Applettek'} /></span>
-          <span><strong>{portal?.name ?? 'Learnova'}</strong><small>{portal ? `${portal.tagline ? `${portal.tagline} · ` : ''}Learnova by Applettek` : 'by Applettek · AI study tutor'}</small></span>
+          <span><strong>{portal?.name ?? 'Applettek AI Students'}</strong><small>{portal ? `${portal.tagline ? `${portal.tagline} · ` : ''}Learnova by Applettek` : 'Learn. Grow. Earn with Integrity.'}</small></span>
         </div>
         <div className="signin-pitch">
           <h1>Your AI tutor from kindergarten to master's</h1>
@@ -42,6 +42,7 @@ export default function SignIn({ onDone, portal }) {
       </section>
       <form className="signin-card stack" onSubmit={submit}>
         <img className="card-logo" src={portal?.logo || logo} alt={portal?.name ?? 'Applettek'} />
+        {!portal && <p className="card-brand"><strong>Applettek AI Students</strong><small>Learn. Grow. Earn with Integrity.</small></p>}
         <h2>{creating ? 'Create your account' : 'Log in to Learnova'}</h2>
         <p className="hint small welcome">{creating ? '🚀 Start your journey: it takes a few seconds.' : '👋 Welcome back! Ready to keep learning?'}</p>
         <label>Username

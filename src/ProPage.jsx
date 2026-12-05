@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from 'react'
 import { PRO_DEFAULTS, payInfo, paymentStatus, submitPayment } from './server.js'
-import { newRequest, proActive, readPro, savePro } from './pro.js'
+import { accessTerms, newRequest, proActive, readPro, savePro } from './pro.js'
 import { pictureDataUrl } from './attachments.js'
 
 const money = (amount, currency = 'USD') => new Intl.NumberFormat('en-US', { style: 'currency', currency, minimumFractionDigits: amount % 1 ? 2 : 0 }).format(amount)
@@ -83,7 +83,7 @@ export default function ProPage({ user, onChange }) {
           <span className="pro-icon" aria-hidden="true">💳</span>
         </div>
         <p className="pro-price"><strong>{money(plan.amount, plan.currency)}</strong> <span>{plan.currency}</span></p>
-        <p className="pro-terms">{plan.oneTime ? 'One-time payment' : 'Payment'} · {plan.days} days of access</p>
+        <p className="pro-terms">{accessTerms(plan)}</p>
         <ul className="pro-features">
           {plan.features.map((f, i) => <li key={f}><span aria-hidden="true">{['🛡️', '🕒', '✨'][i] ?? '✓'}</span>{f}</li>)}
         </ul>

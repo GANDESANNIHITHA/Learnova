@@ -1,4 +1,6 @@
+import { useState } from 'react'
 import { dashboard, streakMessage } from './plan/dashboard.js'
+import { dailyQuote } from './plan/motivation.js'
 import { duration, toDate } from './plan/dates.js'
 import { ThemeFigure } from './ThemeArt.jsx'
 
@@ -11,6 +13,8 @@ export default function Dashboard({ data, user, level, theme, today, onGo }) {
   const { stats } = d
   const firstDay = d.joined === today && stats.studyDays <= 1
   const earned = d.badges.filter((b) => b.earned).length
+  const [skip, setSkip] = useState(0)
+  const quote = dailyQuote(today, skip)
 
   return (
     <div className="dashboard">
@@ -24,6 +28,15 @@ export default function Dashboard({ data, user, level, theme, today, onGo }) {
         <div className={`dash-flame${stats.studiedToday ? ' lit' : ''}`} aria-label={`${stats.streak}-day streak`}>
           <span aria-hidden="true">🔥</span><strong>{stats.streak}</strong><small>day streak</small>
         </div>
+      </section>
+
+      <section className="box dash-quote" aria-label="Daily motivation">
+        <h3>💡 Daily motivation</h3>
+        <blockquote>
+          <p>“{quote.text}”</p>
+          <footer>— {quote.author}</footer>
+        </blockquote>
+        <button type="button" className="link" onClick={() => setSkip(skip + 1)}>Another quote</button>
       </section>
 
       {d.newToday.length > 0 && (
