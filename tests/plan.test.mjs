@@ -60,7 +60,7 @@ test('india list matches the printed weekdays', async () => {
 })
 test('weather changes a day, and never exceeds calendar hours', () => {
   const weather = { '2027-01-05': { code: 63, max: 20, rain: 9, chance: 90 }, '2027-01-06': { code: 95, max: 20, rain: 9, chance: 90 } }
-  assert.deepEqual(E.studyDays('2027-01-05', '2027-01-07', { prefs, weather }).map((x) => x.minutes), [150, 90])
+  assert.deepEqual(E.studyDays('2027-01-05', '2027-01-07', { prefs, weather }).map((x) => x.minutes), [150, 0]) // rain: more study; storm: none
   const c = E.studyDays('2027-01-05', '2027-01-06', { prefs, weather, calendarOnly: true, hours: { '2027-01-05': { hours: 1.25 } } })
   assert.equal(c[0].minutes, 60)
 })

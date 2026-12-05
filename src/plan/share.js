@@ -1,8 +1,8 @@
 // Email and SMS open the student's own app with the plan filled in; StudyMate itself sends nothing.
-import { duration, pretty } from './dates.js'
+import { duration, pretty, timeRange12 } from './dates.js'
 import { sessionTitle } from './calendar.js'
 
-const line = (plan, s) => `${pretty(s.date)} ${s.time}, ${duration(s.minutes)}: ${sessionTitle(plan, s)}`
+const line = (plan, s) => `${pretty(s.date)} ${timeRange12(s.time, s.minutes)}, ${duration(s.minutes)}: ${sessionTitle(plan, s)}`
 export function planText(plan, today, max = Infinity) {
   const all = plan.sessions.filter((s) => s.status === 'planned' && s.date >= today)
   const shown = all.slice(0, max)

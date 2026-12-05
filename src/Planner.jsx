@@ -1,8 +1,8 @@
 import { useState } from 'react'
 import { dateKey, newSessionId } from './storage.js'
-import { addDays, duration, pretty } from './plan/dates.js'
+import { TIME_CHOICES, addDays, clock12, duration, pretty } from './plan/dates.js'
 import { createPlan, earliestStart, LEADS, leadStart, MAX_DAYS, neededMinutes, recommendStart, studyDays, weighTopics } from './plan/engine.js'
-import { nowMinutes, revision, surroundings, undo } from './plan/reschedule.js'
+import { addStormDays, nowMinutes, removeStormDays, revision, stormOn, surroundings, undo } from './plan/reschedule.js'
 import { ScoresPanel, TripsPanel, HolidaysPanel, DAYS } from './PlannerPanels.jsx'
 import PlanView from './PlanView.jsx'
 import ImprovePanel from './ImprovePanel.jsx'
@@ -23,7 +23,10 @@ function StudyTime({ prefs, setPrefs }) {
           <input required type="number" min="0.5" max="12" step="0.5" value={prefs.hours} onChange={(e) => setPrefs({ hours: e.target.value === '' ? '' : Number(e.target.value) })} />
         </label>
         <label>Usual start time
-          <input required type="time" value={prefs.startTime} onChange={(e) => e.target.value && setPrefs({ startTime: e.target.value })} />
+          <select value={prefs.startTime} onChange={(e) => setPrefs({ startTime: e.target.value })}>
+            {!TIME_CHOICES.some(([t]) => t === prefs.startTime) && <option value={prefs.startTime}>{clock12(prefs.startTime)}</option>}
+            {TIME_CHOICES.map(([t, label]) => <option key={t} value={t}>{label}</option>)}
+          </select>
         </label>
       </div>
       <fieldset><legend>Weekly days off</legend>
@@ -40,7 +43,7 @@ export default function Planner({ level, data, update, onAsk, focus, chatBusy })
   const { prefs, scores, hours } = data
   const plans = Object.values(data.plans).sort((a, b) => a.exam.localeCompare(b.exam))
   const [openId, setOpenId] = useState(() => (data.plans[focus] ? focus : plans[0]?.id ?? null))
-  const [form, setForm] = useState({ subject: '', exam: '', topics: '', hard: '', lead: 'recommended', custom: '', calendarOnly: false })
+  const [form, setForm] = useState({ subject: '', exam: '', topics: '', lead: 'recommended', custom: '', calendarOnly: false })
   const [suggested, setSuggested] = useState('')
   const [busy, setBusy] = useState(false)
   const [note, setNote] = useState('')
@@ -65,15 +68,13 @@ export default function Planner({ level, data, update, onAsk, focus, chatBusy })
     setError(''); setNote('')
     const subject = form.subject.trim()
     const names = splitTopics(form.topics)
-    const hard = splitTopics(form.hard)
-    for (const h of hard) if (!names.some((n) => n.toLowerCase() === h.toLowerCase())) names.push(h)
     if (!subject || form.exam <= today) return setError('Enter a subject and an exam date after today.')
     if (!names.length) return setError('Enter at least one topic.')
     setBusy(true)
     try {
       const first = earliestStart(form.exam, today)
       const around = await surroundings(prefs, first, form.exam)
-      const topics = names.map((name) => ({ name, hard: hard.some((h) => h.toLowerCase() === name.toLowerCase()) }))
+      const topics = names.map((name) => ({ name, hard: false })) // weak topics get more time from Past scores
       const calendarOnly = form.calendarOnly && planned > 0
       const days = studyDays(first, form.exam, { prefs, ...around, hours, calendarOnly })
       const need = neededMinutes(level.id, weighTopics(topics, scores, subject), scores, subject)
@@ -104,7 +105,7 @@ export default function Planner({ level, data, update, onAsk, focus, chatBusy })
     const preset = improvementPlan(area, today)
     setOpenId(null); setError(''); setSuggested('')
     setForm({ ...form, ...preset, lead: 'now', custom: '' })
-    setNote(`Improvement plan for ${area.subject}: the weak topics are filled in, and the weakest are marked hard so they get more time. Set the exam date to your next ${area.subject} test, then press Create plan.`)
+    setNote(`Improvement plan for ${area.subject}: the weak topics are filled in, and your low scores give them more time. Set the exam date to your next ${area.subject} test, then press Create plan.`)
     setTimeout(() => document.getElementById('new-plan')?.scrollIntoView({ behavior: 'smooth', block: 'start' }), 0)
   }
 
@@ -117,6 +118,28 @@ export default function Planner({ level, data, update, onAsk, focus, chatBusy })
       setNote(['Plan revised.', ...around.warnings].join(' '))
     } catch (err) {
       setError(`The plan could not be revised: ${err.message}`)
+    } finally { setBusy(false) }
+  }
+
+  // A storm stops the student studying: no study for those days, the rest of the timetable is rebuilt, and the lost
+  // time comes back as 30-minute catch-up sessions on the next days. `count` 0 undoes it.
+  async function storm(plan, count) {
+    setBusy(true); setError(''); setNote('')
+    try {
+      const lost = plan.sessions.filter((s) => s.status === 'planned' && s.date >= today && s.date <= addDays(today, Math.max(1, count) - 1)).reduce((n, s) => n + s.minutes, 0)
+      const around = await surroundings(prefs, today, plan.exam)
+      const change = revision(around, today)
+      update((d) => {
+        const blocked = count ? addStormDays(d.prefs.blocked, today, count, newSessionId) : removeStormDays(d.prefs.blocked, today)
+        const prefs = { ...d.prefs, blocked }
+        return { prefs, ...change({ ...d, prefs }, plan.id) }
+      })
+      const days = count === 1 ? 'today' : count === 2 ? 'today and tomorrow' : `the next ${count} days`
+      setNote(count
+        ? [`⛈️ Replanned around the storm: no study ${days}.`, lost ? `The ${duration(lost)} you would have studied comes back as 30-minute catch-up sessions on the next days.` : '', 'Your new timetable is below.', ...around.warnings].filter(Boolean).join(' ')
+        : ['Storm day removed, and your timetable is back to normal.', ...around.warnings].join(' '))
+    } catch (err) {
+      setError(`The plan could not be replanned: ${err.message}`)
     } finally { setBusy(false) }
   }
 
@@ -150,7 +173,7 @@ export default function Planner({ level, data, update, onAsk, focus, chatBusy })
 
       {open && (
         <PlanView key={open.id} plan={open} auto={prefs.autoReschedule} onAuto={(autoReschedule) => setPrefs({ autoReschedule })} onUndo={() => update((d) => ({ plans: { ...d.plans, [open.id]: undo(d.plans[open.id], today) } }))} today={today} busy={busy} reminder={prefs.reminder} onReminder={(reminder) => setPrefs({ reminder })}
-          onMark={(id, status) => mark(open.id, id, status)} onRevise={() => revise(open)} onDelete={() => remove(open)} onAsk={onAsk} chatBusy={chatBusy} scores={scores} />
+          onMark={(id, status) => mark(open.id, id, status)} onRevise={() => revise(open)} onStorm={(count) => storm(open, count)} stormToday={stormOn(prefs.blocked, today)} onDelete={() => remove(open)} onAsk={onAsk} chatBusy={chatBusy} scores={scores} />
       )}
 
       {!open && (
@@ -177,9 +200,6 @@ export default function Planner({ level, data, update, onAsk, focus, chatBusy })
           <label>Topics, separated by commas
             <textarea required rows="2" value={form.topics} onChange={set('topics')} placeholder="e.g. Motion, Forces, Energy" />
           </label>
-          <label>Hard topics (optional; they get more time)
-            <input value={form.hard} onChange={set('hard')} placeholder="e.g. Forces" />
-          </label>
           {planned > 0 && (
             <label className="check"><input type="checkbox" checked={form.calendarOnly} onChange={(e) => setForm({ ...form, calendarOnly: e.target.checked })} />
               Only use the {planned} day(s) and hours I marked in the study calendar</label>
@@ -191,7 +211,7 @@ export default function Planner({ level, data, update, onAsk, focus, chatBusy })
       {open && <details className="box"><summary>Study time and days off</summary><StudyTime prefs={prefs} setPrefs={setPrefs} /></details>}
       <ScoresPanel scores={scores} subject={open?.subject ?? form.subject}
         onChange={(fn) => update((d) => ({ scores: fn(d.scores) }))} />
-      <HolidaysPanel prefs={prefs} setPrefs={setPrefs} from={today} to={open?.exam ?? (form.exam > today ? form.exam : addDays(today, 180))} />
+      <HolidaysPanel prefs={prefs} setPrefs={setPrefs} plan={open} from={today} to={open?.exam ?? (form.exam > today ? form.exam : addDays(today, 180))} />
       <TripsPanel blocked={prefs.blocked} today={today} onChange={(fn) => update((d) => ({ prefs: { ...d.prefs, blocked: fn(d.prefs.blocked) } }))} />
       {open && <p className="hint small">After changing study time, scores, holidays, weather city or trips, press <strong>Revise plan</strong> to apply them.</p>}
     </div>

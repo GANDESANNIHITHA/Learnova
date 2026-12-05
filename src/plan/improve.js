@@ -81,9 +81,9 @@ export function aiTools(subject) {
   return (found ? found[2] : ['khanmigo', 'notebooklm', 'quizlet']).map((id) => TOOLS[id])
 }
 
-// What to put in the planner for an improvement plan: the weak topics, marked hard, with a next test in about 4 weeks.
+// What to put in the planner for an improvement plan: the weak topics, with a next test in about 4 weeks.
+// The planner gives them more time from the student's scores.
 export function improvementPlan(area, today) {
   const names = area.topics.length ? area.topics.map((t) => t.name) : area.unchecked
-  const hard = area.topics.filter((t) => t.status === 'needs work').map((t) => t.name)
-  return { subject: area.subject, topics: names.join(', '), hard: (hard.length ? hard : area.topics.slice(0, 1).map((t) => t.name)).join(', '), exam: addDays(today, 28) }
+  return { subject: area.subject, topics: names.join(', '), exam: addDays(today, 28) }
 }

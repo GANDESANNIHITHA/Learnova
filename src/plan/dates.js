@@ -18,5 +18,19 @@ export function eachDay(from, to) { // from inclusive, to exclusive
 }
 export const toMinutes = (hhmm) => { const [h, m] = hhmm.split(':').map(Number); return h * 60 + m }
 export const toTime = (min) => `${String(Math.floor(min / 60)).padStart(2, '0')}:${String(min % 60).padStart(2, '0')}`
+// Times shown to students use the 12-hour clock: '17:00' -> '5:00 PM'. Plans keep 24-hour times inside.
+export function clock12(hhmm) {
+  if (!/^\d{1,2}:\d\d$/.test(hhmm ?? '')) return hhmm ?? ''
+  const [h, m] = hhmm.split(':').map(Number)
+  return `${((h + 11) % 12) + 1}:${String(m).padStart(2, '0')} ${h < 12 || h === 24 ? 'AM' : 'PM'}`
+}
+// '17:00' for 90 minutes -> '5:00 – 6:30 PM' (or '11:30 AM – 12:30 PM' across noon).
+export function timeRange12(hhmm, minutes) {
+  const start = clock12(hhmm), end = clock12(toTime(Math.min(toMinutes(hhmm) + minutes, 24 * 60 - 1)))
+  const [s, sp] = start.split(' '), [, ep] = end.split(' ')
+  return sp === ep ? `${s} – ${end}` : `${start} – ${end}`
+}
+// Half-hour choices for a start time, labelled on the 12-hour clock: [['17:00', '5:00 PM'], ...].
+export const TIME_CHOICES = Array.from({ length: 38 }, (_, i) => toTime(5 * 60 + i * 30)).map((t) => [t, clock12(t)])
 export const pretty = (key) => toDate(key).toLocaleDateString(undefined, { weekday: 'short', day: 'numeric', month: 'short', year: 'numeric' })
 export const duration = (min) => [Math.floor(min / 60) && `${Math.floor(min / 60)}h`, min % 60 && `${Math.round(min % 60)}m`].filter(Boolean).join(' ') || '0m'

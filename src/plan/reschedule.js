@@ -39,6 +39,15 @@ export function revision(around, today, { auto = false } = {}) {
   }
 }
 
+// "Storm: I can't study": no study from today for `count` days. The engine makes the time up on later days.
+export const STORM_LABEL = '⛈️ Storm: can\'t study'
+export function addStormDays(blocked = [], today, count, makeId) {
+  const kept = blocked.filter((b) => !(b.kind === 'storm' && b.to >= today)) // a new report replaces today's
+  return [...kept, { id: makeId(), from: today, to: addDays(today, Math.max(1, count) - 1), label: STORM_LABEL, kind: 'storm' }]
+}
+export const removeStormDays = (blocked = [], today) => blocked.filter((b) => !(b.kind === 'storm' && b.to >= today))
+export const stormOn = (blocked = [], date) => blocked.some((b) => b.kind === 'storm' && date >= b.from && date <= b.to)
+
 export function duePlans(data, today = dateKey()) {
   if (!data.prefs.autoReschedule) return []
   return Object.values(data.plans).filter((p) => today < p.exam && p.holdUntil !== today && needsReschedule(p, today))

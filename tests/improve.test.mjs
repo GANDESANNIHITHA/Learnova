@@ -62,11 +62,11 @@ test('AI tools fit the subject, and each has a safe web address', () => {
   }
 })
 
-test('an improvement plan covers the weak topics, marks the weakest hard, and aims about 4 weeks ahead', () => {
+test('an improvement plan covers the weak topics and aims about 4 weeks ahead', () => {
   const [area] = weakAreas([s('Algebra I', 'Quadratics', 40), s('Algebra I', 'Functions', 68)], grade9)
-  assert.deepEqual(improvementPlan(area, '2026-12-04'), { subject: 'Algebra I', topics: 'Quadratics, Functions', hard: 'Quadratics', exam: '2027-01-01' })
+  assert.deepEqual(improvementPlan(area, '2026-12-04'), { subject: 'Algebra I', topics: 'Quadratics, Functions', exam: '2027-01-01' })
   const [mild] = weakAreas([s('Geometry', 'Proofs', 70)])
-  assert.equal(improvementPlan(mild, '2026-12-04').hard, 'Proofs')
+  assert.equal(improvementPlan(mild, '2026-12-04').topics, 'Proofs')
   const [whole] = weakAreas([s('Biology', '', 52)], grade9)
   assert.equal(improvementPlan(whole, '2026-12-04').topics, grade9.Biology.join(', '))
 })

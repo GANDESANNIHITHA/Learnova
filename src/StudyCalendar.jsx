@@ -1,6 +1,6 @@
 import { useState } from 'react'
 import { dateKey } from './storage.js'
-import { duration } from './plan/dates.js'
+import { duration, timeRange12 } from './plan/dates.js'
 
 export default function StudyCalendar({ hours, plans = {}, onSave }) {
   const [month, setMonth] = useState(() => new Date(new Date().getFullYear(), new Date().getMonth(), 1))
@@ -44,7 +44,7 @@ export default function StudyCalendar({ hours, plans = {}, onSave }) {
         })}
       </div>
       <p className="total">Total this month: <strong>{total} hours</strong></p>
-      {todays.map((s) => <p key={s.id} className="total">• {s.time} {s.subject}: {s.topic} ({duration(s.minutes)})</p>)}
+      {todays.map((s) => <p key={s.id} className="total">• {timeRange12(s.time, s.minutes)} {s.subject}: {s.topic} ({duration(s.minutes)})</p>)}
       <DayForm key={selected} date={selected} entry={hours[selected]} onSave={onSave} />
     </section>
   )

@@ -11,6 +11,7 @@ export const LEADS = [
 const HOURS_PER_TOPIC = { elem: 2, middle: 3, high: 5, college: 8, masters: 10 }
 const BLOCK = 30, MAX_SESSION = 90, BREAK = 10, LATEST = 23 * 60 + 30
 const CATCH_UP = 'Catch-up: +30m'
+export const STORM_CATCH_UP = 'Storm catch-up: +30m'
 const round = (min) => (min <= 0 ? 0 : Math.max(BLOCK, Math.round(min / BLOCK) * BLOCK))
 const clamp = (n, lo, hi) => Math.min(hi, Math.max(lo, n))
 const same = (a, b) => a.trim().toLowerCase() === b.trim().toLowerCase()
@@ -60,20 +61,30 @@ export function studyDays(from, to, ctx) {
   const observed = new Map()
   for (const h of holidays) if (observes(h, prefs.holidayChoice)) observed.set(h.date, [...(observed.get(h.date) ?? []), h.name])
   const longs = longWeekends(from, to, new Set(observed.keys()))
-  return eachDay(from, to).map((date) => {
+  const days = eachDay(from, to).map((date) => {
     const wd = weekday(date), notes = []
     let base = prefs.hours * 60, change = 1
     if (calendarOnly) base = (hours[date]?.hours ?? 0) * 60
     else if (prefs.daysOff.includes(wd)) { base = 0; notes.push('Weekly day off') }
     const trip = prefs.blocked.find((b) => date >= b.from && date <= b.to)
-    if (trip) { change = 0; notes.push(`Away: ${trip.label}`) }
+    if (trip) { change = 0; notes.push(trip.kind === 'storm' ? trip.label : `Away: ${trip.label}`) } // a storm the student reported, or a trip
     if (observed.has(date)) { change = Math.min(change, EFFECTS[prefs.holidayEffect]); notes.push(observed.get(date).join(', ')) }
     if (longs.has(date)) { change = Math.min(change, EFFECTS[prefs.longEffect]); notes.push('Long weekend') }
     const w = weatherEffect(weather[date], wd === 0 || wd === 6)
     if (w && change === 1 && base > 0) { notes.push(w.text); change = calendarOnly ? Math.min(1, w.factor) : w.factor }
+    // A storm (in the forecast, or one the student reported) loses the whole day's study: it is made up on later days.
+    const storm = (trip?.kind === 'storm' || (w?.storm && notes.includes(w.text))) && base > 0
     // In calendar-only mode the hours are a maximum, so never round above them.
     const minutes = calendarOnly ? Math.floor((base * change) / BLOCK) * BLOCK : Math.min(720, round(base * change))
-    return { date, minutes, notes, full: change >= 1 && !calendarOnly }
+    return { date, minutes, notes, full: change >= 1 && !calendarOnly, lost: storm && !calendarOnly ? round(base) : 0 }
+  })
+  // Storm time comes back 30 minutes at a time on the following normal study days, until it is all made up.
+  let owed = 0
+  return days.map(({ lost, ...d }) => {
+    if (lost) { owed += lost; return d }
+    if (owed <= 0 || !d.full || !d.minutes || d.minutes >= 720) return d
+    owed -= BLOCK
+    return { ...d, minutes: d.minutes + BLOCK, notes: [...d.notes, STORM_CATCH_UP] }
   })
 }
 // Today: only count what still fits this evening, after anything already used.

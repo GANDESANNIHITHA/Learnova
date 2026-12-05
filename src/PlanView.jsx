@@ -1,5 +1,5 @@
 import { useState } from 'react'
-import { duration, pretty } from './plan/dates.js'
+import { duration, pretty, timeRange12 } from './plan/dates.js'
 import { progress, topicScore, unmarked } from './plan/engine.js'
 import { googleLink, KINDS, toIcs } from './plan/calendar.js'
 import { emailLink, planText, smsLink } from './plan/share.js'
@@ -7,7 +7,8 @@ import { emailLink, planText, smsLink } from './plan/share.js'
 const MARKS = [['done', 'Done'], ['partial', 'Half'], ['missed', 'Missed']]
 const AI_DAYS = 45 // keeps the message to the tutor a sensible length
 
-export default function PlanView({ plan, today, busy, reminder, onReminder, onMark, onRevise, onDelete, onAsk, scores, auto, onAuto, onUndo, chatBusy }) {
+export default function PlanView({ plan, today, busy, reminder, onReminder, onMark, onRevise, onStorm, stormToday, onDelete, onAsk, scores, auto, onAuto, onUndo, chatBusy }) {
+  const [stormDays, setStormDays] = useState(1)
   const [email, setEmail] = useState('')
   const [phone, setPhone] = useState('')
   const [message, setMessage] = useState('')
@@ -50,17 +51,38 @@ export default function PlanView({ plan, today, busy, reminder, onReminder, onMa
     const days = [...perDay].slice(0, AI_DAYS).map(([d, m]) => `${d} = ${m / 60}h`).join('; ')
     const weak = plan.topics.filter((t) => t.hard || (topicScore(scores, plan.subject, t.name) ?? 100) < 60).map((t) => t.name)
     // The word "timetable" routes the message to the Timetable Agent.
-    onAsk(`timetable: ${plan.levelLabel}, subject: ${plan.subject}, exam date: ${plan.exam}, topics: ${plan.topics.map((t) => t.name).join('; ')}, study only on these dates, with these maximum hours: ${days}${weak.length ? `, hard topics: ${weak.join(', ')}` : ''}`)
+    onAsk(`timetable: ${plan.levelLabel}, subject: ${plan.subject}, exam date: ${plan.exam}, topics: ${plan.topics.map((t) => t.name).join('; ')}, study only on these dates, with these maximum hours: ${days}${weak.length ? `, weak topics: ${weak.join(', ')}` : ''}`)
   }
-  const session = (s) => (
-    <li key={s.id} className={`session ${s.status}`}>
-      <span className="when">{s.time} · {duration(s.minutes)}</span>
-      <span className="what"><em>{KINDS[s.kind]}</em> {s.topic}</span>
-      <span className="marks">
-        {s.date <= today && MARKS.map(([v, t]) => <button key={v} className={s.status === v ? 'on' : ''} aria-pressed={s.status === v} onClick={() => onMark(s.id, v)}>{t}</button>)}
-        {s.status === 'planned' && s.date >= today && <a href={googleLink(plan, s)} target="_blank" rel="noreferrer">Add to Google</a>}
-      </span>
-    </li>
+  // The plan as a table: one row per study session, with the day's holidays, weather or trips beside it.
+  const table = (days, list, caption) => (
+    <div className="table-wrap plan-table-wrap">
+      <table className="plan-table">
+        <caption className="sr-only">{caption}</caption>
+        <thead><tr><th scope="col">Date</th><th scope="col">Time</th><th scope="col">Study</th><th scope="col">Topic</th><th scope="col">Notes</th><th scope="col">Status</th></tr></thead>
+        <tbody>
+          {days.map((d) => {
+            const rows = list.filter((s) => s.date === d)
+            const notes = plan.notes[d] ?? []
+            const day = <th scope="row" rowSpan={Math.max(1, rows.length)} className="plan-date">{pretty(d)}{d === today && <span className="today-pill">Today</span>}</th>
+            const noteCell = <td rowSpan={Math.max(1, rows.length)} className="plan-notes">{notes.length ? notes.map((n) => <span key={n} className="tag">{n}</span>) : <span className="hint">—</span>}</td>
+            if (!rows.length) return <tr key={d} className="no-study">{day}<td colSpan={3} className="hint">No study</td>{noteCell}<td /></tr>
+            return rows.map((s, i) => (
+              <tr key={s.id} className={`plan-row ${s.status}`}>
+                {i === 0 && day}
+                <td className="plan-time">{timeRange12(s.time, s.minutes)}<small>{duration(s.minutes)}</small></td>
+                <td><em>{KINDS[s.kind]}</em></td>
+                <td>{s.topic}</td>
+                {i === 0 && noteCell}
+                <td className="plan-marks">
+                  {s.date <= today && MARKS.map(([v, t]) => <button key={v} className={s.status === v ? 'on' : ''} aria-pressed={s.status === v} onClick={() => onMark(s.id, v)}>{t}</button>)}
+                  {s.status === 'planned' && s.date > today && <a href={googleLink(plan, s)} target="_blank" rel="noreferrer">Add to Google</a>}
+                </td>
+              </tr>
+            ))
+          })}
+        </tbody>
+      </table>
+    </div>
   )
 
   return (
@@ -84,6 +106,23 @@ export default function PlanView({ plan, today, busy, reminder, onReminder, onMa
         Reschedule automatically when I miss a day (applies to all my plans)</label>
       {paused && <p className="small">You undid a reschedule, so this plan is left alone until tomorrow. You can still press Revise plan.</p>}
       {auto && <p className="hint small">A day counts as missed if its sessions aren't marked Done by midnight. If you did study, mark it Done under "Earlier sessions" and the plan adjusts again. This runs when StudyMate is open.</p>}
+      {!over && onStorm && (
+        <div className={`storm-box${stormToday ? ' on' : ''}`}>
+          <div>
+            <strong>⛈️ Storm or power cut?</strong>
+            <p className="small">{stormToday ? 'Today is marked as a storm day: your timetable has been replanned around it, and the lost time is made up on the next days.'
+              : 'If a storm stops you studying, StudyMate replans the rest of your timetable and makes up the lost time on the next days.'}</p>
+          </div>
+          {stormToday ? <button disabled={busy} onClick={() => onStorm(0)}>Undo storm day</button> : (
+            <div className="inline">
+              <select aria-label="How long the storm stops you studying" value={stormDays} onChange={(e) => setStormDays(Number(e.target.value))}>
+                <option value={1}>Today</option><option value={2}>Today and tomorrow</option><option value={3}>Next 3 days</option>
+              </select>
+              <button className="primary" disabled={busy} onClick={() => onStorm(stormDays)}>{busy ? 'Replanning…' : 'Storm: I can\'t study, replan'}</button>
+            </div>
+          )}
+        </div>
+      )}
       {plan.log.length > 0 && <p className="small"><strong>{plan.log[0].auto ? 'Rescheduled automatically' : 'Last revision'} ({pretty(plan.log[0].date)}):</strong> {plan.log[0].text}.</p>}
 
       {!over && (
@@ -113,20 +152,16 @@ export default function PlanView({ plan, today, busy, reminder, onReminder, onMa
       {past.length > 0 && (
         <details className="box" open={showPast} onToggle={(e) => setShowPast(e.currentTarget.open)}>
           <summary>Earlier sessions ({past.length})</summary>
-          {[...new Set(past.map((s) => s.date))].reverse().map((d) => (
-            <div key={d} className="plan-day"><h3>{pretty(d)}</h3><ul>{past.filter((s) => s.date === d).map(session)}</ul></div>
-          ))}
+          {table([...new Set(past.map((s) => s.date))].reverse(), past, 'Earlier study sessions')}
         </details>
       )}
-      {shown.map((d) => (
-        <div key={d} className="plan-day">
-          <h3>{pretty(d)}{d === today && ' (today)'}</h3>
-          {plan.notes[d]?.map((n) => <span key={n} className="tag">{n}</span>)}
-          <ul>{ahead.filter((s) => s.date === d).map(session)}</ul>
-          {!ahead.some((s) => s.date === d) && <p className="hint small">No study</p>}
-        </div>
-      ))}
-      {dates.length > 14 && <button onClick={() => setShowAll(!showAll)}>{showAll ? 'Show the next 14 days only' : `Show all ${dates.length} days`}</button>}
+      {shown.length > 0 && (
+        <section className="box plan-box">
+          <h3 className="plan-box-title">📅 Study timetable{!showAll && dates.length > 14 ? ' (next 14 days)' : ''}</h3>
+          {table(shown, ahead, `${plan.subject} study timetable`)}
+          {dates.length > 14 && <button onClick={() => setShowAll(!showAll)}>{showAll ? 'Show the next 14 days only' : `Show all ${dates.length} days`}</button>}
+        </section>
+      )}
     </section>
   )
 }

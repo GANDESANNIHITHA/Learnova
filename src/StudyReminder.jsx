@@ -1,6 +1,6 @@
 import { useState } from 'react'
 import { dailyIcs, googleDailyLink } from './plan/calendar.js'
-import { duration } from './plan/dates.js'
+import { TIME_CHOICES, clock12, duration, timeRange12 } from './plan/dates.js'
 import { studyNudge } from './plan/habits.js'
 
 export const DEFAULT_DAILY = { on: false, time: '18:00' }
@@ -21,7 +21,7 @@ export default function StudyReminder({ data, today, prefs, setPrefs, onPlan, on
     if (!canNotify()) { setPrefs({ daily: { ...daily, on: true } }); return setMessage('This browser can\'t show notifications. Add the reminder to your calendar below instead.') }
     const answer = Notification.permission === 'default' ? await Notification.requestPermission() : Notification.permission
     setPrefs({ daily: { ...daily, on: true } })
-    setMessage(answer === 'granted' ? `Done. While StudyMate is open, you'll get a reminder at ${daily.time} on days you haven't studied yet.`
+    setMessage(answer === 'granted' ? `Done. While StudyMate is open, you'll get a reminder at ${clock12(daily.time)} on days you haven't studied yet.`
       : 'Notifications are blocked in this browser, so the reminder shows here instead. To get one even when StudyMate is closed, add it to your calendar below.')
   }
   function download() {
@@ -41,7 +41,7 @@ export default function StudyReminder({ data, today, prefs, setPrefs, onPlan, on
         <ul className="reminder-sessions">
           {nudge.sessions.map((s) => (
             <li key={s.id} className={s.status}>
-              <span>{s.time} · {duration(s.minutes)}</span> <strong>{s.kind} {s.subject}</strong>: {s.topic}
+              <span>{timeRange12(s.time, s.minutes)} · {duration(s.minutes)}</span> <strong>{s.kind} {s.subject}</strong>: {s.topic}
               {s.status !== 'planned' && <span className="tag">{s.status === 'done' ? 'Done' : s.status === 'half' ? 'Half done' : 'Missed'}</span>}
             </li>
           ))}
@@ -50,12 +50,15 @@ export default function StudyReminder({ data, today, prefs, setPrefs, onPlan, on
       <div className="actions">
         {nudge.tone !== 'good' && <button type="button" onClick={onStudied}>I studied today</button>}
         <button type="button" onClick={onPlan}>{nudge.sessions.length ? 'Open my plan' : 'Make a study plan'}</button>
-        <button type="button" className="link" aria-expanded={settings} onClick={() => setSettings(!settings)}>{daily.on ? `Daily reminder: ${daily.time}` : 'Set a daily reminder'}</button>
+        <button type="button" className="link" aria-expanded={settings} onClick={() => setSettings(!settings)}>{daily.on ? `Daily reminder: ${clock12(daily.time)}` : 'Set a daily reminder'}</button>
       </div>
       {settings && (
         <div className="reminder-settings">
           <label className="check"><input type="checkbox" checked={daily.on} onChange={(e) => turnOn(e.target.checked)} /> Remind me to study every day at</label>
-          <input type="time" required value={daily.time} aria-label="Daily reminder time" onChange={(e) => e.target.value && setPrefs({ daily: { ...daily, time: e.target.value }, lastReminded: '' })} />
+          <select aria-label="Daily reminder time" value={daily.time} onChange={(e) => setPrefs({ daily: { ...daily, time: e.target.value }, lastReminded: '' })}>
+            {!TIME_CHOICES.some(([t]) => t === daily.time) && <option value={daily.time}>{clock12(daily.time)}</option>}
+            {TIME_CHOICES.map(([t, label]) => <option key={t} value={t}>{label}</option>)}
+          </select>
           <p className="hint small">Browser reminders only work while StudyMate is open. For a reminder even when it's closed, add it to your phone or computer calendar:</p>
           <div className="actions">
             <button type="button" onClick={download}>Download calendar reminder (.ics)</button>

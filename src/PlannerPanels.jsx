@@ -1,6 +1,6 @@
 import { useEffect, useState } from 'react'
 import { dateKey, newSessionId } from './storage.js'
-import { addDays, pretty } from './plan/dates.js'
+import { addDays, duration, pretty } from './plan/dates.js'
 import { holidayKey, MAX_DAYS, observes } from './plan/engine.js'
 import { getHolidays, listCountries } from './plan/holidays.js'
 import { findCity } from './plan/weather.js'
@@ -59,7 +59,7 @@ export function ScoresPanel({ scores, subject, onChange }) {
   )
 }
 
-export function HolidaysPanel({ prefs, setPrefs, from, to }) {
+export function HolidaysPanel({ prefs, setPrefs, from, to, plan }) {
   const [countries, setCountries] = useState([{ code: 'IN', name: 'India' }])
   const [found, setFound] = useState({ list: [], warning: '' })
   const [city, setCity] = useState('')
@@ -92,42 +92,73 @@ export function HolidaysPanel({ prefs, setPrefs, from, to }) {
       </select>
     </label>
   )
+  // Days in the open plan that are changed by holidays, long weekends, weather, trips or days off, with the study left.
+  const changed = plan ? Object.entries(plan.notes ?? {}).filter(([d]) => d >= from && d < plan.exam).sort(([a], [b]) => a.localeCompare(b)) : []
+  const studyOn = (d) => plan.sessions.filter((x) => x.date === d && x.status !== 'missed').reduce((n, x) => n + x.minutes, 0)
   return (
-    <details className="box" onToggle={(e) => setOpened(e.currentTarget.open)}>
-      <summary>Holidays, festivals, long weekends and weather</summary>
-      <div className="fields">
-        <label>Country
-          <select value={prefs.country} onChange={(e) => setPrefs({ country: e.target.value })}>
-            <option value="">Don't consider holidays</option>
-            {prefs.country && !countries.some((c) => c.code === prefs.country) && <option value={prefs.country}>{prefs.country}</option>}
-            {countries.map((c) => <option key={c.code} value={c.code}>{c.name}</option>)}
-          </select>
-        </label>
-        {effect('holidayEffect', 'On holidays and festivals')}
-        {effect('longEffect', 'On long weekends')}
-      </div>
-      {found.warning && <p className="small">{found.warning}</p>}
-      {prefs.country && found.list.length > 0 && (
-        <>
-          <p className="hint small">Tick the days you observe. Public holidays are ticked already. Dates set by the moon can shift by a day, and regions differ, so check with your school.</p>
-          <div className="ticks">
-            {found.list.map((h) => (
-              <label key={holidayKey(h)} className="check"><input type="checkbox" checked={observes(h, prefs.holidayChoice)}
-                onChange={(e) => setPrefs({ holidayChoice: { ...prefs.holidayChoice, [holidayKey(h)]: e.target.checked } })} />{pretty(h.date)}: {h.name}</label>
-            ))}
+    <details className="box holidays-panel" onToggle={(e) => setOpened(e.currentTarget.open)}>
+      <summary>Holidays, long weekends and weather</summary>
+      <section className="panel-part">
+        <h4>📅 Holidays and long weekends</h4>
+        <div className="fields">
+          <label>Country
+            <select value={prefs.country} onChange={(e) => setPrefs({ country: e.target.value })}>
+              <option value="">Don't consider holidays</option>
+              {prefs.country && !countries.some((c) => c.code === prefs.country) && <option value={prefs.country}>{prefs.country}</option>}
+              {countries.map((c) => <option key={c.code} value={c.code}>{c.name}</option>)}
+            </select>
+          </label>
+          {effect('holidayEffect', 'On holidays and festivals')}
+          {effect('longEffect', 'On long weekends')}
+        </div>
+        {found.warning && <p className="small">{found.warning}</p>}
+        {prefs.country && found.list.length > 0 && (
+          <>
+            <p className="hint small">Tick the days you observe. Public holidays are ticked already. Regions and schools differ, so check with your school.</p>
+            <div className="ticks">
+              {found.list.map((h) => (
+                <label key={holidayKey(h)} className="check"><input type="checkbox" checked={observes(h, prefs.holidayChoice)}
+                  onChange={(e) => setPrefs({ holidayChoice: { ...prefs.holidayChoice, [holidayKey(h)]: e.target.checked } })} />{pretty(h.date)}: {h.name}</label>
+              ))}
+            </div>
+          </>
+        )}
+      </section>
+      <section className="panel-part">
+        <h4>🌦️ Weather (optional)</h4>
+        <p className="small">Type your city to use its weather forecast for the next 16 days. Storm days get no study, and the time is made up on the next days; rainy days get a little more study (a good day to stay in); very hot or very cold days get lighter study. Caught in a storm today? Use "Storm: I can't study" on your plan.</p>
+        <form className="inline" onSubmit={search}>
+          <label>Your city<input value={city} onChange={(e) => setCity(e.target.value)} placeholder="e.g. Dallas" /></label>
+          <button>Find city</button>
+        </form>
+        {matches && (matches.length ? (
+          <div className="stack">
+            <span className="small">Choose your city:</span>
+            <div className="chips">{matches.map((m) => <button key={`${m.lat},${m.lon}`} onClick={() => { setPrefs({ city: m }); setMatches(null); setCity('') }}>{m.name}</button>)}</div>
           </div>
-        </>
-      )}
-      <form className="inline" onSubmit={search}>
-        <label>City for weather (optional)<input value={city} onChange={(e) => setCity(e.target.value)} placeholder={prefs.city?.name ?? 'e.g. Hyderabad'} /></label>
-        <button>Find city</button>
-        {prefs.city && <button type="button" onClick={() => { setPrefs({ city: null }); setMatches(null) }}>Turn weather off</button>}
-      </form>
-      {prefs.city && <p className="small">Using weather for <strong>{prefs.city.name}</strong>.</p>}
-      {matches && (matches.length ? (
-        <div className="chips">{matches.map((m) => <button key={`${m.lat},${m.lon}`} onClick={() => { setPrefs({ city: m }); setMatches(null); setCity('') }}>{m.name}</button>)}</div>
-      ) : <p className="small">No city found with that name.</p>)}
-      <p className="hint small">Forecasts cover about 16 days; revise the plan later to use newer ones. Your city is sent to Open-Meteo, and your country to Nager.Date (India's list is built in).</p>
+        ) : <p className="small">No city found with that name. Try the city name only, like "Dallas".</p>)}
+        {prefs.city ? (
+          <p className="weather-on small">✅ Weather is on for <strong>{prefs.city.name}</strong>. <button type="button" className="link" onClick={() => { setPrefs({ city: null }); setMatches(null) }}>Turn weather off</button></p>
+        ) : <p className="hint small">Weather is off.</p>}
+      </section>
+      <section className="panel-part">
+        <h4>📋 What this changes in your plan</h4>
+        {!plan ? <p className="hint small">Create a plan to see which days change.</p>
+          : changed.length ? (
+            <div className="table-wrap">
+              <table className="plan-table changes-table">
+                <thead><tr><th scope="col">Date</th><th scope="col">Why</th><th scope="col">Study that day</th></tr></thead>
+                <tbody>
+                  {changed.map(([d, notes]) => (
+                    <tr key={d}><th scope="row">{pretty(d)}</th><td>{notes.map((n) => <span key={n} className="tag">{n}</span>)}</td><td>{studyOn(d) ? duration(studyOn(d)) : 'No study'}</td></tr>
+                  ))}
+                </tbody>
+              </table>
+            </div>
+          ) : <p className="hint small">Nothing changes your plan yet: no holidays, long weekends, weather, trips or days off fall on your study days.</p>}
+        {plan && <p className="hint small">After changing the country, the days you observe or your city, press <strong>Revise plan</strong> to update the plan.</p>}
+      </section>
+      <p className="hint small">Your city is sent to Open-Meteo for the forecast, and your country to Nager.Date for its holidays.</p>
       {message && <p className="small" role="status">{message}</p>}
     </details>
   )

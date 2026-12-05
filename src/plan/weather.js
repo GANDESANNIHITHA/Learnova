@@ -16,11 +16,15 @@ export async function getForecast(city) {
     code: d.weather_code[i], max: d.temperature_2m_max[i], rain: d.precipitation_sum[i], chance: d.precipitation_probability_max[i],
   }]))
 }
+// Weather codes for a storm too bad to study through: thunderstorms, violent rain showers, heavy snow, heavy freezing rain.
+export const STORM_CODES = new Set([65, 67, 75, 82, 86, 95, 96, 99])
+export const STORM_NOTE = 'Storm forecast: no study, the time moves to other days'
+const temp = (c) => `${Math.round(c * 9 / 5 + 32)}°F / ${Math.round(c)}°C`
 export function weatherEffect(w, isWeekend) {
   if (!w || w.max == null) return null
-  if (w.code >= 95) return { factor: 0.75, text: 'Storm forecast: lighter day, keep notes offline' }
-  if (w.max >= 40) return { factor: 0.75, text: `Very hot (${Math.round(w.max)}°C): lighter day, study somewhere cool` }
-  if (w.max <= -10) return { factor: 0.75, text: `Very cold (${Math.round(w.max)}°C): lighter day, study at home` }
+  if (STORM_CODES.has(w.code)) return { factor: 0, storm: true, text: STORM_NOTE } // the plan is rebuilt around it
+  if (w.max >= 40) return { factor: 0.75, text: `Very hot (${temp(w.max)}): lighter day, study somewhere cool` }
+  if (w.max <= -10) return { factor: 0.75, text: `Very cold (${temp(w.max)}): lighter day, study at home` }
   if (w.rain >= 5 && (w.chance ?? 100) >= 60) return { factor: 1.25, text: 'Rain forecast: good day to study indoors' }
   if (isWeekend && w.rain < 1 && w.max >= 15 && w.max <= 30) return { factor: 0.75, text: 'Pleasant weekend: lighter day to get outside' }
   return null
