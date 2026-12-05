@@ -8,6 +8,7 @@ button:disabled { opacity: .5; cursor: default; }
 button.primary { background: var(--brand); border-color: var(--brand); color: #fff; font-weight: 600; }
 :focus-visible { outline: 3px solid #93a4ff; outline-offset: 1px; }
 .app { display: grid; grid-template: auto minmax(0,1fr) / 300px minmax(0,1fr); gap: 16px; height: 100dvh; padding: 16px; max-width: 1200px; margin: auto; }
+.app.locked { grid-template-columns: minmax(0,1fr); max-width: 900px; } /* trial over: only the payment page */
 header { grid-column: 1 / -1; display: flex; justify-content: space-between; align-items: center; }
 h1 { margin: 0; font-size: 1.5rem; color: var(--brand); }
 header p { margin: 0; color: var(--muted); font-size: .9rem; }
@@ -617,3 +618,18 @@ dialog:has(.theme-grid) { width: min(560px, calc(100vw - 32px)); }
 .card-brand { margin: -4px 0 4px; } .card-brand strong { display: block; font-size: 1.05rem; color: var(--brand); }
 .card-brand small { display: block; color: var(--muted); font-size: .85rem; font-weight: 600; }
 @media (max-width: 760px) { .card-brand { display: none; } }
+
+/* Payment page: the one-week free trial */
+.pro-trial { display: flex; gap: 14px; align-items: flex-start; border-radius: 14px; padding: 14px 16px; margin-bottom: 14px; color: #e2e8f0; border: 1px solid #334155; background: #111a2e; }
+.pro-trial.active { border-color: #22c55e; background: linear-gradient(135deg, #052e1a, #0f1d33); }
+.pro-trial.ended { border-color: #f97316; background: linear-gradient(135deg, #3a1505, #1a1325); }
+.pro-trial.pro { border-color: #a78bfa; }
+.pro-trial-icon { font-size: 1.8rem; line-height: 1; }
+.pro-trial-title { margin: 0 0 2px; font-weight: 800; font-size: 1.1rem; color: #fff; }
+.pro-trial p.small { margin: 0; color: #cbd5e1; }
+.pro-trial-bar { margin-top: 8px; height: 8px; border-radius: 99px; background: #1e293b; overflow: hidden; max-width: 320px; }
+.pro-trial-bar span { display: block; height: 100%; background: linear-gradient(90deg, #22c55e, #86efac); }
+.pro-trial-note { margin: -8px 0 16px; color: #86efac; font-size: .85rem; }
+.pro-trial.start { border-color: #38bdf8; background: linear-gradient(135deg, #072a3f, #1a1340); }
+.pro-trial .pro-trial-start { margin-top: 10px; padding: 10px 18px; font-size: 1rem; font-weight: 800; background: linear-gradient(90deg, #22c55e, #16a34a); border: 0; color: #fff; border-radius: 12px; box-shadow: 0 6px 18px #16a34a55; }
+.pro-trial .pro-trial-start:hover { filter: brightness(1.08); }

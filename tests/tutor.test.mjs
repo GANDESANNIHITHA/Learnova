@@ -218,12 +218,52 @@ test('free plan: failed answers are not counted, and without a browser id the ad
   assert.equal((await post(msg('q'))).status, 429)
 }))
 test('free plan can be switched off, and its settings come from the environment', async () => {
-  await withTutor({ freeQuestions: 0 }, async (post) => {
+  await withTutor({ freeQuestions: 0, trialMs: 0 }, async (post) => {
     for (let i = 0; i < 5; i++) { const r = await post(msg(String(i))); assert.deepEqual([r.status, 'usage' in r.data], [200, false]) }
   })
   const { freePlan } = await import('../server/tutor.mjs')
-  assert.deepEqual(freePlan({ FREE_QUESTIONS: '0', FREE_WAIT_HOURS: '6' }), { freeQuestions: 0, freeWaitMs: 6 * 3600000 })
-  assert.deepEqual(freePlan({ FREE_QUESTIONS: 'lots', FREE_WAIT_HOURS: '' }), { freeQuestions: undefined, freeWaitMs: undefined })
+  assert.deepEqual(freePlan({ FREE_QUESTIONS: '0', FREE_WAIT_HOURS: '6', FREE_TRIAL_DAYS: '14' }), { freeQuestions: 0, freeWaitMs: 6 * 3600000, trialMs: 14 * 86400000 })
+  assert.deepEqual(freePlan({ FREE_QUESTIONS: 'lots', FREE_WAIT_HOURS: '' }), { freeQuestions: undefined, freeWaitMs: undefined, trialMs: undefined })
+  assert.equal(freePlan({ FREE_TRIAL_DAYS: '0' }).trialMs, 0)
+})
+
+/* ---- one-week free trial ---- */
+test('the free trial lasts a week by default, and the tutor reports when it ends', () => withTutor({}, async (post) => {
+  const r = await post(freeMsg('q', 'visitor-trial-a'))
+  assert.equal(r.status, 200)
+  const { trialStart, trialEndsAt } = r.data.usage
+  assert.ok(Math.abs(trialStart - Date.now()) < 5000)
+  assert.equal(trialEndsAt - trialStart, 7 * 86400000)
+}))
+test('after the free trial the tutor asks for Applettek Pro, even after a restart or without the token', async () => {
+  let token
+  await withTutor({ trialMs: 150 }, async (post) => {
+    token = (await post(freeMsg('q', 'visitor-trial-b'))).data.usage.token
+    await new Promise((done) => setTimeout(done, 170))
+    const asked = seen.length
+    const r = await post(freeMsg('q', 'visitor-trial-b', token))
+    assert.equal(r.status, 402)
+    assert.equal(r.data.trialEnded, true)
+    assert.match(r.data.error, /free trial has ended.*Applettek Pro/)
+    assert.equal(seen.length, asked) // Gemini isn't asked
+    assert.equal((await post(freeMsg('q', 'visitor-trial-b'))).status, 402) // dropping the token doesn't start a new trial
+    assert.equal((await post(freeMsg('q', 'visitor-trial-new'))).status, 200) // a new visitor has their own trial
+  })
+  await withTutor({ trialMs: 150 }, async (post) => {
+    assert.equal((await post(freeMsg('q', 'visitor-trial-b', token))).status, 402) // the token carries the start
+  })
+})
+test('a Pro pass keeps the tutor open after the trial; FREE_TRIAL_DAYS=0 means no trial limit', async () => {
+  await withTutor({ trialMs: 1, accountOf: async () => ({ email: 'pro-1', premium: true }) }, async (post) => {
+    await new Promise((done) => setTimeout(done, 20))
+    const r = await post({ ...freeMsg('q', 'visitor-trial-c'), pro: 'a-pass' })
+    assert.deepEqual([r.status, r.data.premium], [200, true])
+  })
+  await withTutor({ trialMs: 0 }, async (post) => {
+    const r = await post(freeMsg('q', 'visitor-trial-d'))
+    assert.equal(r.status, 200)
+    assert.equal('trialEndsAt' in r.data.usage, false)
+  })
 })
 
 /* ---- syllabus ---- */

@@ -16,6 +16,8 @@ export function freeUsage() {
   if (!u?.limit) return null
   return u.resetAt && Date.now() >= u.resetAt ? { ...u, used: 0, resetAt: null } : u
 }
+// When this browser's free trial started, as the tutor last reported it (ms), or null.
+export const tutorTrialStart = () => Number(readJson(USAGE, null)?.trialStart) || null
 export const freeUsedUp = (u) => !!u && u.used >= u.limit && u.resetAt > Date.now()
 export function atTime(ms) {
   const d = new Date(ms), sameDay = d.toDateString() === new Date().toDateString()
@@ -64,6 +66,7 @@ async function postOnce(body, timeout) {
     let data
     try { data = JSON.parse(text) } catch { data = undefined }
     if (typeof data?.usage?.token === 'string') write(USAGE, JSON.stringify(data.usage))
+    if (!res.ok && data?.trialEnded) throw Object.assign(new Error(typeof data.error === 'string' ? data.error : 'Your free trial has ended. Get Applettek Pro to keep using the tutor.'), { trialEnded: true, limited: true })
     if (!res.ok && data?.limited && data.usage?.resetAt) {
       const e = new Error(`You've used your ${data.usage.limit} free questions. More free questions at ${atTime(data.usage.resetAt)}. Applettek Pro gives unlimited questions.`)
       e.limited = true

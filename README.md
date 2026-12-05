@@ -72,6 +72,7 @@ The microphone button beside the question box records voice notes (up to 10 minu
 
 - Each visitor gets **40 AI tutor questions**. When they are used up, more come back **7 hours** after the last one. The planner, Improve low marks, calendar and voice notes stay unlimited.
 - The tutor server enforces it (`server/tutor.mjs`). Change it with `FREE_QUESTIONS` and `FREE_WAIT_HOURS` on Render or in `.env` (`FREE_QUESTIONS=0` turns the limit off). Only answered questions count.
+- **Free trial:** one week, started when the student clicks "Start my 7-day free trial" on the payment page (until then the app opens only on that page). After it, the app opens only on the Applettek Pro payment page until Pro is on, and the tutor answers only with a Pro pass. Change the length with `FREE_TRIAL_DAYS` (`0` turns the trial limit off on the tutor).
 - The count is kept in a signed token in the browser, so it survives Render's free server sleeping or restarting. Clearing the browser's data starts a new count; stopping that needs real accounts on a server.
 
 ### Applettek Pro by Zelle (`server/payments.mjs`, `src/ProPage.jsx`)

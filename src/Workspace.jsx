@@ -7,7 +7,8 @@ import LifeSkillsView from './LifeSkillsView.jsx'
 import MyWeekView from './MyWeekView.jsx'
 import EarnView from './EarnView.jsx'
 import { CLASS_NAME, MAX_OWN_CLASSES, suggestClasses } from './curriculum.js'
-import { atTime, freeUsage, freeUsedUp, sendMessage } from './api.js'
+import { atTime, freeUsage, freeUsedUp, sendMessage, tutorTrialStart } from './api.js'
+import { startTrial, trialInfo, trialStart } from './trial.js'
 import { draftAfter, outgoing, withMessage } from './chat.js'
 import { read, write, readJson, newSessionId } from './storage.js'
 import Header from './Header.jsx'
@@ -46,6 +47,12 @@ export default function Workspace({ user, portal, onUsePortal, onLeavePortal, on
   const [usage, setUsage] = useState(freeUsage)
   const [pro, setPro] = useState(() => readPro(user)) // Applettek Pro: the request and, once approved, the pass
   const isPro = proActive(pro)
+  // One-week free trial, started by the student's click. Before it starts and after it ends (without Pro),
+  // only the payment page (and the admin screen) can be opened.
+  const [, setTrialStarted] = useState(null)
+  const trial = trialInfo(trialStart(user, Date.now(), tutorTrialStart()), Date.now(), isPro)
+  const locked = trial.locked
+  function beginTrial() { setTrialStarted(startTrial(user)); setTab('dashboard') }
   const [tab, setTab] = useState('dashboard') // each student's own dashboard opens first
   const [newClass, setNewClass] = useState('')
   const [classNote, setClassNote] = useState('')
@@ -206,10 +213,10 @@ export default function Workspace({ user, portal, onUsePortal, onLeavePortal, on
   function changeGrade(g) { setGrade(g); write('studymate.grade', g) }
 
   return (
-    <div className="app">
+    <div className={locked ? 'app locked' : 'app'}>
       <Header user={user} portal={portal} pro={isPro} onNewChat={newChat} onLogout={onLogout} onHistory={() => setShowHistory(true)}
         onPro={() => setTab('pro')} onAdmin={() => setTab('admin')} onPortal={() => setTab('portal')} onLeavePortal={onLeavePortal} onTheme={() => setShowTheme(true)} />
-      <aside>
+      {!locked && <aside>
         <ThemeBuddy theme={theme} onChange={() => setShowTheme(true)} />
         <div className="panel">
           <label>Your level
@@ -266,9 +273,9 @@ export default function Workspace({ user, portal, onUsePortal, onLeavePortal, on
           <button className="primary" onClick={() => setTab('plan')}>Open planner</button>
         </section>
         <datalist id="subjects">{classes.map((s) => <option key={s} value={s} />)}</datalist>
-      </aside>
+      </aside>}
       <main>
-        <div className="tabs">
+        {!locked && <div className="tabs">
           <button className={tab === 'dashboard' ? 'on' : ''} aria-pressed={tab === 'dashboard'} onClick={() => setTab('dashboard')}>Dashboard</button>
           <button className={tab === 'today' ? 'on' : ''} aria-pressed={tab === 'today'} onClick={() => setTab('today')}>Today</button>
           <button className={tab === 'chat' ? 'on' : ''} aria-pressed={tab === 'chat'} onClick={() => setTab('chat')}>Chat</button>
@@ -276,7 +283,10 @@ export default function Workspace({ user, portal, onUsePortal, onLeavePortal, on
           <button className={tab === 'skills' ? 'on' : ''} aria-pressed={tab === 'skills'} onClick={() => setTab('skills')}>Life skills</button>
           <button className={tab === 'week' ? 'on' : ''} aria-pressed={tab === 'week'} onClick={() => setTab('week')}>My week</button>
           <button className={tab === 'earn' ? 'on' : ''} aria-pressed={tab === 'earn'} onClick={() => setTab('earn')}>Earn</button>
-        </div>
+        </div>}
+        {locked && tab !== 'admin' && <ProPage user={user} onChange={setPro} trial={trial} onStartTrial={beginTrial} />}
+        {tab === 'admin' && <AdminPage />}
+        {!locked && <>
         {saveFailed && <p className="form-error" role="alert">Your browser couldn't save data. It will be lost when you close this page.</p>}
         {moved.map((p) => (
           <div key={p.id} className="banner moved" role="status">
@@ -288,8 +298,7 @@ export default function Workspace({ user, portal, onUsePortal, onLeavePortal, on
             </span>
           </div>
         ))}
-        {tab === 'pro' && <ProPage user={user} onChange={setPro} />}
-        {tab === 'admin' && <AdminPage />}
+        {tab === 'pro' && <ProPage user={user} onChange={setPro} trial={trial} />}
         {tab === 'portal' && <PortalPage onUse={async (slug) => { await onUsePortal(slug).catch(() => {}); setTab('today') }} />}
         {tab === 'week' && <MyWeekView data={data} update={update} setPrefs={setPrefs} level={level} classes={classes} onAsk={ask} chatBusy={busy} />}
         {tab === 'earn' && <EarnView data={data} update={update} level={level} today={dateKey()} />}
@@ -331,11 +340,13 @@ export default function Workspace({ user, portal, onUsePortal, onLeavePortal, on
           onSend={(text, attachments) => send(text, { attachments })} />
         <p className="note usage">
           {isPro ? <><strong>★ Applettek Pro:</strong> unlimited tutor questions until {new Date(pro.until).toLocaleDateString()}. </>
+            : trial.active ? <><strong>Free trial:</strong> {trial.daysLeft} day{trial.daysLeft > 1 ? 's' : ''} left. {freeUsedUp(usage) ? <>Free questions used up: more at {atTime(usage.resetAt)}. </> : usage ? <>{usage.used} of {usage.limit} tutor questions used. </> : null}</>
             : freeUsedUp(usage) ? <><strong>Free questions used up.</strong> More at {atTime(usage.resetAt)}. </>
               : usage ? <>Free plan: {usage.used} of {usage.limit} tutor questions used. </> : <>Free plan. </>}
           {!isPro && <button type="button" className="link" onClick={() => setTab('pro')}>Get Applettek Pro</button>}
         </p>
         <p className="note">AI answers can be wrong. Confirm syllabus details with your school.</p>
+        </>}
         </>}
       </main>
       {showTheme && <ThemePicker levelId={level.id} theme={theme} onClose={() => setShowTheme(false)}

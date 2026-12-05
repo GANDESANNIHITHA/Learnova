@@ -59,13 +59,13 @@ export function replyText(data) {
 // Free plan settings from environment variables; anything missing or not a number keeps the default.
 export function freePlan(env) {
   const n = (v) => (v === undefined || v === '' || !Number.isFinite(Number(v)) || Number(v) < 0 ? undefined : Number(v))
-  const hours = n(env.FREE_WAIT_HOURS)
-  return { freeQuestions: n(env.FREE_QUESTIONS), freeWaitMs: hours ? hours * 3600000 : undefined }
+  const hours = n(env.FREE_WAIT_HOURS), trialDays = n(env.FREE_TRIAL_DAYS)
+  return { freeQuestions: n(env.FREE_QUESTIONS), freeWaitMs: hours ? hours * 3600000 : undefined, trialMs: trialDays === undefined ? undefined : trialDays * 86400000 }
 }
 
 export function createTutor({
   apiKey = '', model = 'gemini-3.8-flash', backupModel = 'gemini-3.5-flash-lite', baseUrl = 'https://generativelanguage.googleapis.com', allowOrigin = () => false,
-  perMinute = 15, perDay = 400, freeQuestions = 40, freeWaitMs = 7 * 3600000, trustProxy = false, timeoutMs = 75000, attemptMs = 15000, retryMs = 1000, busyRestMs = 5 * 60000, quotaRestMs = 30 * 60000, accountOf = async () => null, log = console,
+  perMinute = 15, perDay = 400, freeQuestions = 40, freeWaitMs = 7 * 3600000, trialMs = 7 * 86400000, trustProxy = false, timeoutMs = 75000, attemptMs = 15000, retryMs = 1000, busyRestMs = 5 * 60000, quotaRestMs = 30 * 60000, accountOf = async () => null, log = console,
 } = {}) {
   const sessions = new Map(), visitors = new Map()
   let day = '', used = 0
@@ -73,6 +73,7 @@ export function createTutor({
   // Free plan: each visitor gets `freeQuestions` answers; when they are used up, more come back `freeWaitMs` after the last one.
   // The count travels in a signed token the browser keeps, so it survives this server sleeping or restarting.
   // Clearing the browser's storage starts a new count: stopping that needs real accounts.
+  // Free trial: `trialMs` from the visitor's first question (0 = no trial). After it, only Applettek Pro can ask.
   const usage = new Map(), DAY_MS = 24 * 3600000
   const usageKey = createHmac('sha256', 'studymate-usage').update(apiKey || 'no-key').digest()
   const sign = (text) => createHmac('sha256', usageKey).update(text).digest('base64url')
@@ -83,19 +84,20 @@ export function createTutor({
     if (text && sig && sameSig(sig, sign(text))) {
       try {
         const t = JSON.parse(Buffer.from(text, 'base64url').toString('utf8'))
-        if (t.v === visitor) u = { used: Number(t.used) || 0, since: Number(t.since) || now, resetAt: Number(t.resetAt) || 0 }
+        if (t.v === visitor) u = { used: Number(t.used) || 0, since: Number(t.since) || now, resetAt: Number(t.resetAt) || 0, trial: Math.min(Number(t.trial) || now, now) }
       } catch { /* an unreadable token counts as none */ }
     }
     const known = usage.get(visitor) // an older token can't undo what this server already counted
+    const trial = Math.min(u?.trial ?? now, known?.trial ?? now) // the earliest start this server or the token knows
     if (known && (!u || known.used > u.used || known.resetAt > u.resetAt)) u = { ...known }
     if (!u || (u.resetAt && now >= u.resetAt) || (!u.resetAt && now - u.since > DAY_MS)) u = { used: 0, since: now, resetAt: 0 }
-    return u
+    return { ...u, trial }
   }
   function saveUsage(visitor, u) {
     usage.delete(visitor); usage.set(visitor, u)
     if (usage.size > 5000) usage.delete(usage.keys().next().value)
     const text = Buffer.from(JSON.stringify({ v: visitor, ...u })).toString('base64url')
-    return { token: `${text}.${sign(text)}`, used: u.used, limit: freeQuestions, resetAt: u.resetAt || null, waitHours: freeWaitMs / 3600000 }
+    return { token: `${text}.${sign(text)}`, used: u.used, limit: freeQuestions, resetAt: u.resetAt || null, waitHours: freeWaitMs / 3600000, ...(trialMs ? { trialStart: u.trial, trialEndsAt: u.trial + trialMs } : {}) }
   }
 
   function limit(ip) {
@@ -196,8 +198,12 @@ export function createTutor({
     const now = Date.now()
     // Signed-in students are counted by account, so clearing the browser doesn't reset their free questions.
     const visitor = account ? `user-${account.email}` : typeof body.visitorId === 'string' && /^[\w-]{8,80}$/.test(body.visitorId) ? body.visitorId : `ip-${ip}`
-    const free = !account?.premium && freeQuestions > 0 && readUsage(body.usage, visitor, now)
-    if (free && free.used >= freeQuestions) {
+    const free = !account?.premium && (freeQuestions > 0 || trialMs > 0) && readUsage(body.usage, visitor, now)
+    if (free && trialMs > 0 && now >= free.trial + trialMs) {
+      const days = Math.round(trialMs / 86400000)
+      throw new TutorError(402, `Your ${days}-day free trial has ended. Get Applettek Pro to keep using the tutor.`, { trialEnded: true, usage: saveUsage(visitor, free) })
+    }
+    if (free && freeQuestions > 0 && free.used >= freeQuestions) {
       free.resetAt ||= now + freeWaitMs
       const hours = Math.max(1, Math.ceil((free.resetAt - now) / 3600000))
       throw new TutorError(429, `You have used your ${freeQuestions} free questions. More free questions in about ${hours} hour${hours > 1 ? 's' : ''}. Applettek Pro gives unlimited questions.`, { limited: true, usage: saveUsage(visitor, free) })
@@ -223,7 +229,7 @@ export function createTutor({
     const output = data.status === 'incomplete' ? `${text}\n\n*(The answer was cut short. Ask me to continue.)*` : text
     if (!free) return { output, ...(account?.premium ? { premium: true } : {}) }
     if (!isOutOfSyllabus(output)) free.used++ // only answered questions are counted
-    if (free.used >= freeQuestions) free.resetAt = Date.now() + freeWaitMs
+    if (freeQuestions > 0 && free.used >= freeQuestions) free.resetAt = Date.now() + freeWaitMs
     return { output, usage: saveUsage(visitor, free) }
   }
 

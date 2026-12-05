@@ -2,6 +2,7 @@ import { useEffect, useRef, useState } from 'react'
 import { PRO_DEFAULTS, payInfo, paymentStatus, submitPayment } from './server.js'
 import { accessTerms, newRequest, proActive, readPro, savePro } from './pro.js'
 import { pictureDataUrl } from './attachments.js'
+import { TRIAL_DAYS, trialText } from './trial.js'
 
 const money = (amount, currency = 'USD') => new Intl.NumberFormat('en-US', { style: 'currency', currency, minimumFractionDigits: amount % 1 ? 2 : 0 }).format(amount)
 const when = (ms) => new Date(ms).toLocaleString(undefined, { dateStyle: 'medium', timeStyle: 'short' })
@@ -9,7 +10,9 @@ const dateOnly = (ms) => new Date(ms).toLocaleDateString(undefined, { dateStyle:
 
 // The Applettek Pro page: the plan, how to pay by Zelle, and the form to send the payment for verification.
 // After sending, it shows "Pending verification" and checks back until an admin approves or rejects it.
-export default function ProPage({ user, onChange }) {
+// `trial`: the student's free trial (trial.js), shown at the top: not started yet (with the button that starts it),
+// active with the days left, or ended. `onStartTrial`: called when the student clicks "Start my 7-day free trial".
+export default function ProPage({ user, onChange, trial, onStartTrial }) {
   const [info, setInfo] = useState(PRO_DEFAULTS)
   const [pro, setProState] = useState(() => readPro(user))
   const [form, setForm] = useState({ senderName: '', reference: '', email: '' })
@@ -75,8 +78,26 @@ export default function ProPage({ user, onChange }) {
     try { await navigator.clipboard.writeText(zelleId); setCopied(true); setTimeout(() => setCopied(false), 2000) } catch { setError(`Copy didn't work here. The Zelle ID is ${zelleId}.`) }
   }
 
+  const t = trial && trialText({ ...trial, pro: trial.pro || active })
   return (
     <div className="pro-page">
+      {t && (
+        <section className={`pro-trial ${active || trial.pro ? 'pro' : !trial.started ? 'start' : trial.active ? 'active' : 'ended'}`} role={trial.ended && !active ? 'alert' : 'status'}>
+          <span className="pro-trial-icon" aria-hidden="true">{active || trial.pro ? '★' : !trial.started || trial.active ? '🎁' : '⏰'}</span>
+          <div>
+            <p className="pro-trial-title">{t.title}</p>
+            <p className="small">{t.detail}</p>
+            {!trial.started && !(active || trial.pro) && onStartTrial && (
+              <button type="button" className="primary pro-trial-start" onClick={onStartTrial}>Start my {trial.days}-day free trial</button>
+            )}
+            {trial.active && !(active || trial.pro) && (
+              <div className="pro-trial-bar" role="progressbar" aria-label="Free trial days left" aria-valuenow={trial.daysLeft} aria-valuemin={0} aria-valuemax={trial.days}>
+                <span style={{ width: `${(trial.daysLeft / trial.days) * 100}%` }} />
+              </div>
+            )}
+          </div>
+        </section>
+      )}
       <section className="pro-plan">
         <div className="pro-plan-head">
           <div><p className="pro-name">{plan.name}</p><p className="pro-tagline">{plan.tagline}</p></div>
@@ -84,6 +105,7 @@ export default function ProPage({ user, onChange }) {
         </div>
         <p className="pro-price"><strong>{money(plan.amount, plan.currency)}</strong> <span>{plan.currency}</span></p>
         <p className="pro-terms">{accessTerms(plan)}</p>
+        <p className="pro-trial-note">🎁 Free trial: {TRIAL_DAYS} days (1 week) of full access, from the day you click "Start my free trial". After that, Applettek Pro is needed.</p>
         <ul className="pro-features">
           {plan.features.map((f, i) => <li key={f}><span aria-hidden="true">{['🛡️', '🕒', '✨'][i] ?? '✓'}</span>{f}</li>)}
         </ul>
