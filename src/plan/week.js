@@ -16,12 +16,48 @@ export const weekStart = (day) => addDays(day, -((weekday(day) + 6) % 7))
 export const isSunday = (day) => weekday(day) === 0
 const dayName = (key) => toDate(key).toLocaleDateString('en-US', { weekday: 'long' })
 
-// A balanced school day for grades 6-12, in hours (24 in all). Helping and reflection is flexible:
-// two minutes after dinner on a busy day, a longer activity at the weekend.
+// A 24-hour weekday template for a U.S. middle or high school student, largest part first. Students adjust it
+// around their real school hours, activities and deadlines (myDay). Hobbies, helping others and reflection fit
+// inside free time and family.
 export const BALANCED_DAY = [
-  ['Sleep', 9], ['School', 7], ['Homework and review', 1.5], ['Hobbies and free time', 1.5], ['Meals and routines', 1.5],
-  ['Sports and movement', 1], ['Family and downtime', 1], ['Commute', 1], ['Helping others and reflection', 0.5],
+  ['Sleep', 9], ['School', 7], ['Free time and family', 3], ['Homework and review', 1.5],
+  ['Meals and getting ready', 1.5], ['Sports or physical activity', 1], ['Commute', 1],
 ]
+
+// Each part's share of the day in whole percent, adding up to exactly 100 (largest remainders get the rounding).
+export function dayShares(rows) {
+  const total = rows.reduce((n, [, h]) => n + Math.max(0, h), 0)
+  if (!total) return rows.map(() => 0)
+  const raw = rows.map(([, h]) => (Math.max(0, h) / total) * 100)
+  const out = raw.map(Math.floor)
+  let left = 100 - out.reduce((a, b) => a + b, 0)
+  raw.map((r, i) => [r - Math.floor(r), i]).sort((a, b) => b[0] - a[0] || a[1] - b[1]).forEach(([, i]) => { if (left > 0) { out[i]++; left-- } })
+  return out
+}
+
+const hoursBetween = (from, to) => (/^\d\d:\d\d$/.test(from ?? '') && /^\d\d:\d\d$/.test(to ?? '') ? Math.round(((toMinutes(to) - toMinutes(from) + 1440) % 1440) / 15) / 4 : null)
+export const MY_DAY_DEFAULTS = { schoolStart: '08:00', schoolEnd: '15:00', meals: 1.5, sports: 1, commute: 1 }
+
+// The student's own weekday: sleep from their bedtime and wake-up time, school from its real start and end,
+// homework from tonight's plan (so it follows their deadlines), their own times for the rest; free time and family
+// is what's left, so the day always adds up to 24 hours. `over`: hours the day runs past 24.
+export function myDay(prefs = {}, tonightMinutes = null) {
+  const p = { ...MY_DAY_DEFAULTS, bedtime: '21:30', wake: '06:30', ...prefs, ...(prefs.myDay ?? {}) }
+  const num = (v, d) => (Number.isFinite(Number(v)) && Number(v) >= 0 ? Math.min(12, Number(v)) : d)
+  const homework = Number(tonightMinutes) > 0 ? Math.round((Number(tonightMinutes) / 60) * 4) / 4 : 1.5
+  const fixed = [
+    ['Sleep', hoursBetween(p.bedtime, p.wake) ?? 9],
+    ['School', hoursBetween(p.schoolStart, p.schoolEnd) ?? 7],
+    ['Homework and review', homework],
+    ['Meals and getting ready', num(p.meals, 1.5)],
+    ['Sports or physical activity', num(p.sports, 1)],
+    ['Commute', num(p.commute, 1)],
+  ]
+  const used = fixed.reduce((n, [, h]) => n + h, 0)
+  const free = Math.round((24 - used) * 4) / 4
+  const rows = [...fixed, ['Free time and family', Math.max(0, free)]].sort((a, b) => b[1] - a[1])
+  return { rows, free, over: Math.max(0, -free), homeworkFromPlan: Number(tonightMinutes) > 0 }
+}
 
 // Recommended sleep (American Academy of Sleep Medicine): ages 6-12 need 9-12 hours, teens 13-18 need 8-10.
 export function sleepNeed(levelId, grade) {

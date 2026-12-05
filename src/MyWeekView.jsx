@@ -2,8 +2,8 @@ import { useState } from 'react'
 import { dateKey } from './storage.js'
 import { helpPrompts } from './plan/improve.js'
 import {
-  AREAS, BALANCED_DAY, HOBBY_IDEAS, REFLECT, goalDone, gradeProgress, helpIdeas, isSunday, prettyTime, sleepCheck,
-  sleepNeed, suggestGoals, weekLabel, weekStart,
+  AREAS, BALANCED_DAY, HOBBY_IDEAS, MY_DAY_DEFAULTS, REFLECT, dayShares, goalDone, gradeProgress, helpIdeas, isSunday, myDay, prettyTime,
+  sleepCheck, sleepNeed, suggestGoals, weekLabel, weekStart,
 } from './plan/week.js'
 
 // My week: good grades, good character and good habits, as small goals to practice and reflect on.
@@ -21,7 +21,7 @@ export default function MyWeekView({ data, update, setPrefs, level, classes, onA
       </section>
       <Goals week={week} setWeek={setWeek} data={data} level={level} prefs={prefs} setPrefs={setPrefs} today={today} />
       <GradeGoals data={data} update={update} classes={classes} onAsk={onAsk} chatBusy={chatBusy} />
-      <BalancedDay prefs={prefs} setPrefs={setPrefs} level={level} />
+      <BalancedDay prefs={prefs} setPrefs={setPrefs} level={level} tonightMinutes={data.tonight?.date === today ? (data.tonight.items ?? []).reduce((n, i) => n + i.minutes, 0) || null : null} />
       <Reflection week={week} setWeek={setWeek} weeks={data.weeks ?? {}} start={start} today={today} />
     </div>
   )
@@ -115,41 +115,67 @@ function GradeGoals({ data, update, classes, onAsk, chatBusy }) {
   )
 }
 
-// A balanced school day, as ranked bars (one hue, largest first, hours printed beside each), and the student's sleep.
-function BalancedDay({ prefs, setPrefs, level }) {
+// A student weekday in 24 hours: the template, or "My day" adjusted around the student's real school hours, activities
+// and deadlines. Ranked bars (one hue, largest first) with hours and share of the day printed beside each.
+function BalancedDay({ prefs, setPrefs, level, tonightMinutes }) {
+  const [view, setView] = useState('mine')
   const need = sleepNeed(level.id, level.grade)
   const sleep = sleepCheck(prefs.bedtime, prefs.wake, need)
-  const max = Math.max(...BALANCED_DAY.map(([, h]) => h))
+  const mine = myDay(prefs, tonightMinutes)
+  const rows = view === 'mine' ? mine.rows : BALANCED_DAY
+  const shares = dayShares(rows)
+  const max = Math.max(...rows.map(([, h]) => h), 1)
+  const d = { ...MY_DAY_DEFAULTS, ...(prefs.myDay ?? {}) }
+  const setDay = (patch) => setPrefs({ myDay: { ...d, ...patch } })
+  const fmt = (h) => (Number.isInteger(h) ? h : h.toFixed(h * 4 % 2 ? 2 : 1).replace(/0$/, ''))
   return (
-    <section className="box" aria-label="A balanced school day">
-      <h2>A balanced school day</h2>
-      <p className="hint small">About how 24 hours can look on a school day. The half hour for helping others and reflecting is flexible: two minutes after dinner on a busy day, more at the weekend.</p>
+    <section className="box" aria-label="Student weekday, 24 hours">
+      <div className="tonight-head">
+        <h2>Student weekday: 24 hours</h2>
+        <div className="plan-tabs small-tabs" role="group" aria-label="Which day to show">
+          <button className={view === 'mine' ? 'on' : ''} aria-pressed={view === 'mine'} onClick={() => setView('mine')}>My day</button>
+          <button className={view === 'template' ? 'on' : ''} aria-pressed={view === 'template'} onClick={() => setView('template')}>Template</button>
+        </div>
+      </div>
+      <p className="hint small">{view === 'template'
+        ? 'A 24-hour weekday template for a U.S. middle or high school student. Switch to My day to fit it around your own school hours, activities and deadlines.'
+        : 'Your weekday, from your sleep and school times, tonight\'s homework plan and your activities. Free time and family is what\'s left; hobbies, helping others and reflection fit in there.'}</p>
       <table className="day-bars">
-        <caption className="sr-only">Hours in a balanced school day</caption>
+        <caption className="sr-only">{view === 'mine' ? 'My weekday' : 'Weekday template'}: hours and share of 24 hours</caption>
+        <thead className="sr-only"><tr><th>Part of the day</th><th>Bar</th><th>Hours and share</th></tr></thead>
         <tbody>
-          {BALANCED_DAY.map(([name, hours]) => (
-            <tr key={name} title={`${name}: ${hours} hours`}>
+          {rows.map(([name, hours], i) => (
+            <tr key={name} title={`${name}: ${fmt(hours)} hours, ${shares[i]}% of the day`}>
               <th scope="row">{name}</th>
               <td className="bar-cell"><span className="bar" style={{ width: `${(hours / max) * 100}%` }} /></td>
-              <td className="hours">{hours} h</td>
+              <td className="hours">{fmt(hours)} h · {shares[i]}%</td>
             </tr>
           ))}
         </tbody>
       </table>
-      <div className="sleep">
-        <strong className="small">My sleep</strong>
-        <div className="fields">
-          <label>Bedtime<input type="time" value={prefs.bedtime} onChange={(e) => e.target.value && setPrefs({ bedtime: e.target.value })} /></label>
-          <label>Wake up<input type="time" value={prefs.wake} onChange={(e) => e.target.value && setPrefs({ wake: e.target.value })} /></label>
+      {view === 'mine' && (
+        <div className="sleep">
+          <strong className="small">Fit it to my day</strong>
+          <div className="fields">
+            <label>Bedtime<input type="time" value={prefs.bedtime} onChange={(e) => e.target.value && setPrefs({ bedtime: e.target.value })} /></label>
+            <label>Wake up<input type="time" value={prefs.wake} onChange={(e) => e.target.value && setPrefs({ wake: e.target.value })} /></label>
+            <label>School starts<input type="time" value={d.schoolStart} onChange={(e) => e.target.value && setDay({ schoolStart: e.target.value })} /></label>
+            <label>School ends<input type="time" value={d.schoolEnd} onChange={(e) => e.target.value && setDay({ schoolEnd: e.target.value })} /></label>
+            <label>Sports or activities (hours)<input type="number" min="0" max="8" step="0.5" value={d.sports} onChange={(e) => setDay({ sports: e.target.value })} /></label>
+            <label>Commute (hours)<input type="number" min="0" max="6" step="0.25" value={d.commute} onChange={(e) => setDay({ commute: e.target.value })} /></label>
+            <label>Meals and getting ready (hours)<input type="number" min="0" max="6" step="0.25" value={d.meals} onChange={(e) => setDay({ meals: e.target.value })} /></label>
+          </div>
+          <p className="hint small">{mine.homeworkFromPlan ? `Homework and review comes from tonight's plan on the Today tab (${tonightMinutes} minutes), so it follows your deadlines.` : 'Homework and review uses 1.5 hours until you plan tonight on the Today tab.'}</p>
+          {mine.over > 0 && <p className="small day-warning" role="status">⚠ Your day runs {fmt(mine.over)} hour{mine.over === 1 ? '' : 's'} past 24. Something has to give: on a late activity day, turn on "Late practice or activity today" on the Today tab so flexible work moves to tomorrow, rather than cutting sleep.</p>}
+          {mine.over === 0 && mine.free < 1 && <p className="small day-warning" role="status">Less than an hour of free time today. That's OK now and then; if it's every day, think about which activity or task could move.</p>}
+          {sleep && (
+            <p className={`small sleep-verdict ${sleep.verdict}`}>
+              {sleep.hours} hours of sleep. Doctors recommend {need.min} to {need.max} hours for {need.who}.{' '}
+              {sleep.verdict === 'good' ? 'Nicely balanced.' : sleep.verdict === 'short' ? `Try going to bed about ${Math.round(sleep.short * 60)} minutes earlier (before ${prettyTime(earlier(prefs.bedtime, sleep.short))}).` : 'That\'s more than most people need: check your times.'}
+            </p>
+          )}
         </div>
-        {sleep && (
-          <p className={`small sleep-verdict ${sleep.verdict}`}>
-            {sleep.hours} hours of sleep. Doctors recommend {need.min} to {need.max} hours for {need.who}.{' '}
-            {sleep.verdict === 'good' ? 'Nicely balanced.' : sleep.verdict === 'short' ? `Try going to bed about ${Math.round(sleep.short * 60)} minutes earlier (before ${prettyTime(earlier(prefs.bedtime, sleep.short))}).` : 'That\'s more than most people need: check your times.'}
-          </p>
-        )}
-        <p className="hint small">On a late practice day, turn on "Late practice or activity today" on the Today tab: flexible work moves to tomorrow so you can keep your bedtime.</p>
-      </div>
+      )}
     </section>
   )
 }

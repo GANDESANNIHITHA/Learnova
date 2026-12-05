@@ -339,3 +339,4 @@ dialog:has(.plans) { width: min(620px, calc(100vw - 32px)); }
 .past-week { border-top: 1px solid var(--line); padding-top: 6px; margin-top: 6px; } .past-week p { margin: 3px 0; }
 .late-day { margin-left: auto; } .late-note { margin: 0; color: #6b4c00; }
 @media (max-width: 720px) { .goals li { grid-template-columns: 1fr; } .goal-progress { grid-column: 1; } .grade-goals li { grid-template-columns: 1fr; } }
+.day-warning { margin: 0; color: #6b4c00; }

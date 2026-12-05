@@ -1,7 +1,7 @@
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
 import {
-  AREAS, BALANCED_DAY, HELP_IDEAS, REFLECT, goalDone, gradeProgress, helpIdeas, isSunday, lateDaySplit, prettyTime, sleepCheck,
+  AREAS, BALANCED_DAY, HELP_IDEAS, MY_DAY_DEFAULTS, REFLECT, dayShares, myDay, goalDone, gradeProgress, helpIdeas, isSunday, lateDaySplit, prettyTime, sleepCheck,
   sleepHours, sleepNeed, suggestGoals, weakestTopic, weekLabel, weekStart,
 } from '../src/plan/week.js'
 
@@ -51,7 +51,9 @@ test('helping ideas fit the age, and are things students can do at home, at scho
   assert.match(HELP_IDEAS.high.join(' '), /check with a parent or teacher/)
 })
 
-test('a balanced school day adds up to 24 hours, with sleep the largest part', () => {
+test('the weekday template matches the Study Mate chart: 24 hours, largest part first, with its percentages', () => {
+  assert.deepEqual(BALANCED_DAY, [['Sleep', 9], ['School', 7], ['Free time and family', 3], ['Homework and review', 1.5], ['Meals and getting ready', 1.5], ['Sports or physical activity', 1], ['Commute', 1]])
+  assert.deepEqual(dayShares(BALANCED_DAY), [38, 29, 13, 6, 6, 4, 4])
   assert.equal(BALANCED_DAY.reduce((n, [, h]) => n + h, 0), 24)
   assert.deepEqual(BALANCED_DAY[0], ['Sleep', 9])
   assert.ok(BALANCED_DAY.every(([, h], i) => i === 0 || h <= BALANCED_DAY[i - 1][1])) // largest first
@@ -85,4 +87,29 @@ test('a late activity day keeps only work due by tomorrow, and moves flexible wo
 
 test('the Sunday reflection asks the four questions', () => {
   assert.deepEqual(REFLECT.map(([, q]) => q), ['What did you learn?', 'Who did you help?', 'What did you enjoy?', 'What will you try next week?'])
+})
+
+test('shares always add up to exactly 100', () => {
+  for (const rows of [[['a', 1], ['b', 1], ['c', 1]], [['a', 8.5], ['b', 7], ['c', 3.5], ['d', 2], ['e', 1.5], ['f', 1], ['g', 0.5]], [['a', 0], ['b', 0]]])
+    assert.equal(dayShares(rows).reduce((x, y) => x + y, 0), rows.some(([, h]) => h > 0) ? 100 : 0)
+  assert.deepEqual(dayShares([['a', 1], ['b', 1], ['c', 1]]), [34, 33, 33])
+})
+
+test("My day is adjusted around real school hours, activities and tonight's homework, and always adds up to 24", () => {
+  const d = myDay({ bedtime: '22:00', wake: '06:30', myDay: { schoolStart: '07:45', schoolEnd: '14:45', sports: 2, commute: 1 } }, 35)
+  assert.deepEqual(d.rows, [['Sleep', 8.5], ['School', 7], ['Free time and family', 3.5], ['Sports or physical activity', 2], ['Meals and getting ready', 1.5], ['Commute', 1], ['Homework and review', 0.5]])
+  assert.equal(d.rows.reduce((n, [, h]) => n + h, 0), 24)
+  assert.deepEqual([d.free, d.over, d.homeworkFromPlan], [3.5, 0, true])
+  const plain = myDay({})
+  assert.equal(plain.rows.find(([n]) => n === 'Homework and review')[1], 1.5) // no plan tonight yet
+  assert.equal(plain.homeworkFromPlan, false)
+  assert.deepEqual(MY_DAY_DEFAULTS, { schoolStart: '08:00', schoolEnd: '15:00', meals: 1.5, sports: 1, commute: 1 })
+})
+
+test('an overpacked day says how far past 24 hours it runs, and odd entries fall back to sensible values', () => {
+  const busy = myDay({ bedtime: '23:30', wake: '06:00', myDay: { schoolStart: '08:00', schoolEnd: '16:00', sports: 4, commute: 2 } }, 180)
+  assert.deepEqual([busy.over, busy.free], [1, -1])
+  assert.equal(busy.rows.find(([n]) => n === 'Free time and family')[1], 0)
+  const odd = myDay({ myDay: { sports: 'lots', commute: -3, meals: 50 } })
+  assert.deepEqual([odd.rows.find(([n]) => n.startsWith('Sports'))[1], odd.rows.find(([n]) => n === 'Commute')[1], odd.rows.find(([n]) => n.startsWith('Meals'))[1]], [1, 1, 12])
 })
