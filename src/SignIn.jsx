@@ -1,6 +1,7 @@
 import { useState } from 'react'
 import { logIn, signUp } from './auth.js'
 import logo from './assets/applettek-logo.png'
+import StudyBuddy from './StudyBuddy.jsx'
 
 // The only screen people see until they log in or create an account.
 // With a school portal, the school's logo and name are shown, with StudyMate by Applettek underneath.
@@ -28,6 +29,10 @@ export default function SignIn({ onDone, portal }) {
         </div>
         <div className="signin-pitch">
           <h1>Your AI tutor from kindergarten to master's</h1>
+          <figure className="signin-art">
+            <StudyBuddy />
+            <figcaption>Focus today. Build your dream career tomorrow.</figcaption>
+          </figure>
           <ul>
             <li><span aria-hidden="true">✦</span>An AI tutor that explains step by step, at your grade</li>
             <li><span aria-hidden="true">◎</span>Study plans that fit your exams, scores and holidays</li>
@@ -38,7 +43,7 @@ export default function SignIn({ onDone, portal }) {
       <form className="signin-card stack" onSubmit={submit}>
         <img className="card-logo" src={portal?.logo || logo} alt={portal?.name ?? 'Applettek'} />
         <h2>{creating ? 'Create your account' : 'Log in to StudyMate'}</h2>
-        <p className="hint small">{creating ? 'It takes a few seconds.' : 'Log in to use StudyMate.'}</p>
+        <p className="hint small welcome">{creating ? '🚀 Start your journey: it takes a few seconds.' : '👋 Welcome back! Ready to keep learning?'}</p>
         <label>Username
           <input autoFocus required autoComplete="username" value={username} onChange={(e) => setUsername(e.target.value)} />
         </label>

@@ -24,6 +24,9 @@ test('without logging in, only the sign-in screen is shown', () => {
   const html = page()
   assert.match(html, /Log in to StudyMate/)
   assert.match(html, /type="password"/)
+  assert.match(html, /<svg class="study-buddy " viewBox="0 0 440 320" role="img" aria-label="A student studying at a desk/) // the focused-student illustration
+  for (const c of ["Doctor", "Engineer", "Coder", "Artist", "Scientist"]) assert.match(html, new RegExp("Future " + c))
+  assert.match(html, /Focus today. Build your dream career tomorrow./)
   for (const part of ['Ask your tutor', 'What to work on tonight', 'Study planner', 'Study calendar', 'Your level', 'Past history']) assert.doesNotMatch(html, new RegExp(part))
 })
 
