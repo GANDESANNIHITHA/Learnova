@@ -81,7 +81,24 @@ export function outOfSyllabusReply(ctx, kind) {
 
 // Rules added to the AI's instructions for every question.
 export function syllabusRules(ctx) {
+  if (ctx.lifeSkill?.mode === 'answer') return answerRules(ctx) + subjectRules(ctx)
   if (ctx.lifeSkill) return lifeSkillRules(ctx)
+  return subjectRules(ctx)
+}
+
+// "Ask a Teacher for Help": a study assistant that answers the student's question in one complete message.
+function answerRules(ctx) {
+  const ex = ctx.lifeSkill
+  return `
+"${ex.title}": the student${ctx.label ? ` in ${ctx.label}` : ''} is stuck and asks you a school question, as they would ask their teacher.
+Be their helpful study assistant: answer it fully in ONE complete message, like a good chatbot answer. Do not ask questions back, do not split the help over more messages, and do not just tell them to ask their teacher.
+Use these bold headings, in this order: ${ex.summary.map((h) => `**${h}**`).join(' ')}
+${ex.coach}
+Match the words and depth to the student's level. Keep it under ${ex.maxWords} words. If it is graded homework, explain the method and work a similar example rather than only giving their final answer.
+The question must still be inside the student's syllabus, as below.`
+}
+
+function subjectRules(ctx) {
   const list = ctx.subjects ? Object.entries(ctx.subjects).map(([s, t]) => `- ${s}: ${t.join(', ')}`).join('\n') : null
   return `
 Stay inside the syllabus. ${list ? `This student is in ${ctx.label}. Their subjects and usual topics are:\n${list}` : 'Only help with school and study subjects.'}
@@ -98,15 +115,13 @@ export function lifeSkillRules(ctx) {
   const ex = ctx.lifeSkill
   return `
 This is a life-skills practice for a student${ctx.label ? ` in ${ctx.label}` : ''}: "${ex.title}". The situation: ${ex.situation}
-The student wrote what they would say or do. Coach them like a kind, encouraging teacher. ${ex.coach}
-Reply in this shape, under 130 words, with no score or grade:
-**What works:** one sentence.
-**One thing to try:** one specific suggestion.
-**Example:** one short improved line in quotes.
-If the student said it out loud, the message has what they said and "Delivery measured by Study Mate". Then also add, after the example:
+The student wrote (or said) their response. Coach them like a kind, encouraging teacher, in ONE complete summary: everything they need in this single reply.
+Do not ask them to try again, do not ask questions back, and do not split the help over more than one message.
+Use these bold headings, in this order: ${ex.summary.map((h) => `**${h}**`).join(' ')}
+${ex.coach}
+Keep it under ${ex.maxWords} words, with no score or grade.
+If the student said it out loud, the message has what they said and "Delivery measured by Study Mate". Then also add, at the end:
 **Delivery:** one encouraging tip about the most useful measurement (pace, filler words, long pauses or voice variety). Never comment on their accent or the sound of their voice itself.
-Then end with: "Try again with that change."
-On a second or later try, first say in a few words what improved.
 If the student is practicing how to tell an adult about a problem (such as bullying, exclusion or something at home), coach them warmly as usual, and add one line encouraging them to have the real conversation soon.
 If the student says they are in danger, being hurt, or thinking about hurting themselves, don't coach: kindly tell them to talk to a trusted adult such as a parent, teacher or school counselor today, and in the US they can call or text 988 at any time.
 If what they wrote has nothing to do with this practice, or is unsafe or not suitable for this age, reply with exactly this and nothing more:

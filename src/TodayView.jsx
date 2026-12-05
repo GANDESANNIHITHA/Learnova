@@ -20,7 +20,7 @@ function StuckBox({ a, onAsk, onDraft, onPractice, chatBusy, onClose }) {
       <div className="actions">
         <button className="primary" disabled={!problem.trim() || chatBusy}>Show me the first step</button>
         <button type="button" onClick={() => { onDraft(stuckPrompt(a)); onClose() }}>Use a photo instead</button>
-        <button type="button" onClick={() => { onPractice('ask-teacher', `I'm stuck on my ${a.cls ? `${a.cls} ` : ''}${KINDS[a.kind].toLowerCase()}: "${a.title}".`); onClose() }}>Practice asking my teacher</button>
+        <button type="button" onClick={() => { onPractice('ask-teacher', `I'm stuck on my ${a.cls ? `${a.cls} ` : ''}${KINDS[a.kind].toLowerCase()}: "${a.title}".`); onClose() }}>Ask for help with this</button>
         <button type="button" className="link" onClick={onClose}>Cancel</button>
       </div>
     </form>

@@ -61,8 +61,8 @@ test('students and the coach get the same measurements in plain words', () => {
 })
 
 test('a spoken try is coached on the words and on the delivery, never on the voice itself', () => {
-  const msg = voiceCoachMessage(exercise('one-minute-talk'), 'Today I will talk about volcanoes.', 'spoke for 40 seconds', 2, 'Rehearsing for Friday.')
-  assert.match(msg, /^Rehearsing for Friday\.\n\nThis is my try number 2, and I said it out loud\.\n\nWhat I said \(from my recording\):\n"Today I will talk about volcanoes\."\n\nDelivery measured by Study Mate: spoke for 40 seconds\.$/)
+  const msg = voiceCoachMessage(exercise('one-minute-talk'), 'Today I will talk about volcanoes.', 'spoke for 40 seconds', 'Rehearsing for Friday.')
+  assert.match(msg, /^Rehearsing for Friday\.\n\nPlease give me my summary\. I said it out loud\.\n\nWhat I said \(from my recording\):\n"Today I will talk about volcanoes\."\n\nDelivery measured by Study Mate: spoke for 40 seconds\.$/)
   const rules = syllabusRules(studentContext('[Student level: Grade 9, High school (9-12); life skills: one-minute-talk] ' + msg))
   assert.match(rules, /\*\*Delivery:\*\* one encouraging tip about the most useful measurement/)
   assert.match(rules, /Never comment on their accent or the sound of their voice itself/)

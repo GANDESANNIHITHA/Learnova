@@ -3,37 +3,36 @@ import Message from './Message.jsx'
 import { dateKey, newSessionId } from './storage.js'
 import { addDays } from './plan/dates.js'
 import { isOutOfSyllabus } from './curriculum.js'
-import { EXERCISES, SKILLS, answered, canDo, coachMessage, exercise, finishRound, record, talkLength, voiceCoachMessage } from './lifeSkills.js'
+import { CARDS, SKILLS, answered, canDo, coachMessage, exercise, record, talkLength, voiceCoachMessage } from './lifeSkills.js'
 import VoicePractice from './VoicePractice.jsx'
 
-const STEPS = ['Read the situation', 'Practice a response', 'Get one suggestion', 'Try again']
 
 // Life skills: practise speaking up, handling setbacks and taking responsibility, in short school situations.
 export default function LifeSkillsView({ progress = {}, setProgress, focus, coach, onSchedule, level }) {
   const [open, setOpen] = useState(() => (focus?.id && exercise(focus.id) ? { id: focus.id, context: focus.context ?? '' } : null))
   useEffect(() => { if (focus?.id && exercise(focus.id)) setOpen({ id: focus.id, context: focus.context ?? '' }) }, [focus?.at])
   if (open) return <Exercise key={`${open.id}-${focus?.at ?? ''}`} ex={exercise(open.id)} context={open.context} progress={progress} setProgress={setProgress} coach={coach} onSchedule={onSchedule} onBack={() => setOpen(null)} />
-  const ready = new Set(EXERCISES.map((e) => e.skill))
+  const ready = new Set(CARDS.map((e) => e.skill))
   return (
     <div className="skills">
       <section className="box skills-intro">
         <h2>Life skills</h2>
-        <p className="small">Practice speaking up, handling setbacks, working with others and taking responsibility, with short school situations. You write what you'd say or do, get one specific suggestion, then try again.</p>
+        <p className="small">Practice speaking up, handling setbacks, working with others and taking responsibility, with short school situations. Write or say what you'd do, and get one complete summary: what works, how to make it better, and an improved version.</p>
         <p className="hint small">Text only: nothing is recorded. What you write goes to the AI tutor for feedback and isn't kept.{level.id === 'elem' ? ' These are made for grades 6 to 12; younger students can try them with a parent.' : ''}</p>
       </section>
       <section className="box">
         <h2>Skills I've practiced</h2>
         <ul className="can-do">
-          {EXERCISES.map((e) => (
+          {CARDS.map((e) => (
             <li key={e.id} className={canDo(progress, e.id) ? 'yes' : ''}>
               <span aria-hidden="true">{canDo(progress, e.id) ? '✓' : '○'}</span> {e.canDo}
-              <small>{canDo(progress, e.id) ? ` · practiced ${progress[e.id].attempts} times` : progress[e.id]?.attempts ? ' · try again once more to earn it' : ' · not yet'}</small>
+              <small>{canDo(progress, e.id) ? ` · practiced ${progress[e.id].attempts} time${progress[e.id].attempts > 1 ? 's' : ''}` : ' · not yet'}</small>
             </li>
           ))}
         </ul>
       </section>
       <div className="exercise-cards">
-        {EXERCISES.map((e) => (
+        {CARDS.map((e) => (
           <section key={e.id} className="box exercise-card">
             <small className="skill-name">{SKILLS.find((s) => s.id === e.skill).name}</small>
             <h3>{e.title}</h3>
@@ -54,34 +53,41 @@ export default function LifeSkillsView({ progress = {}, setProgress, focus, coac
 
 function Exercise({ ex, context, progress, setProgress, coach, onSchedule, onBack }) {
   const [answers, setAnswers] = useState({})
-  const [attempt, setAttempt] = useState(1)
-  const [feedback, setFeedback] = useState('')
+  const [summary, setSummary] = useState('')
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState('')
   const [earned, setEarned] = useState(false)
+  const [copied, setCopied] = useState(false)
+  const [step, setStep] = useState('')
   const [due, setDue] = useState(() => addDays(dateKey(), 1))
   const [scheduled, setScheduled] = useState(false)
   const [mode, setMode] = useState('write') // write | say
+  const [round, setRound] = useState(0)
   const session = useRef(`skills-${ex.id}-${newSessionId()}`.slice(0, 80))
-  const step = feedback ? (attempt > 1 ? 4 : 3) : mode === 'say' || answered(ex, answers) ? 2 : 1
   const talk = ex.id === 'one-minute-talk' ? talkLength(answers.talk ?? '') : null
+  const done = summary && !isOutOfSyllabus(summary)
+  const asking = ex.mode === 'answer' // a question to answer, not a response to coach
 
   function ask(e) {
     e.preventDefault()
-    if (answered(ex, answers) && !busy) send(coachMessage(ex, answers, attempt, context))
+    if (answered(ex, answers) && !busy) send(coachMessage(ex, answers, context))
   }
   async function send(text) {
     setBusy(true); setError('')
     try {
-      const reply = await coach(session.current, ex, text)
-      setFeedback(reply)
+      // A fresh chat each time, so every summary stands on its own.
+      const reply = await coach(`${session.current}-${round}`.slice(0, 80), ex, text)
+      setSummary(reply)
       if (!isOutOfSyllabus(reply)) {
-        const tried = record(progress, ex.id, dateKey())
-        const next = attempt > 1 ? finishRound(tried, ex.id) : tried // a second try finishes a round
+        const next = record(progress, ex.id, dateKey())
         setProgress(() => next)
-        if (canDo(next, ex.id) && !canDo(progress, ex.id)) setEarned(true)
+        if (!canDo(progress, ex.id)) setEarned(true)
       }
     } catch (err) { setError(err.message) } finally { setBusy(false) }
+  }
+  function startOver() { setSummary(''); setAnswers({}); setEarned(false); setCopied(false); setScheduled(false); setStep(''); setRound((n) => n + 1) }
+  async function copy() {
+    try { await navigator.clipboard.writeText(summary.replace(/\*\*/g, '')); setCopied(true) } catch { setError('Copy did not work here: select the summary and copy it yourself.') }
   }
 
   return (
@@ -90,55 +96,53 @@ function Exercise({ ex, context, progress, setProgress, coach, onSchedule, onBac
       <section className="box exercise">
         <small className="skill-name">{SKILLS.find((s) => s.id === ex.skill).name}</small>
         <h2>{ex.title}</h2>
-        <ol className="steps-bar" aria-label="Steps">
-          {STEPS.map((s, i) => <li key={s} className={i + 1 < step ? 'done' : i + 1 === step ? 'now' : ''} aria-current={i + 1 === step ? 'step' : undefined}>{s}</li>)}
-        </ol>
         <div className="situation"><strong>The situation</strong><p>{ex.situation}</p>{context && <p className="small"><strong>Your real situation:</strong> {context}</p>}</div>
-        <details className="tips"><summary>Tips</summary><ul>{ex.tips.map((t) => <li key={t}>{t}</li>)}</ul></details>
-        <div className="plan-tabs small-tabs practice-mode" role="group" aria-label="How to practice">
-          <button type="button" className={mode === 'write' ? 'on' : ''} aria-pressed={mode === 'write'} onClick={() => setMode('write')}>✍️ Write it</button>
-          <button type="button" className={mode === 'say' ? 'on' : ''} aria-pressed={mode === 'say'} onClick={() => setMode('say')}>🎙️ Say it out loud</button>
-        </div>
-        {mode === 'say' && !feedback && (
-          <>
-            <p className="small">{ex.id === 'one-minute-talk' ? 'Give your talk out loud, as if you were in front of the class. Aim for about one minute.' : ex.id === 'ask-teacher' ? 'Say it out loud, as if you were talking to your teacher at office hours.' : 'Talk it through out loud: what happened, one thing you can control, and your next step.'}</p>
-            <VoicePractice key={attempt} ex={ex} busy={busy} onSubmit={(words, facts) => send(voiceCoachMessage(ex, words, facts, attempt, context))} />
-            {error && <p className="form-error" role="alert">{error}</p>}
-          </>
-        )}
-        {mode === 'write' && <form className="stack" onSubmit={ask}>
-          {ex.fields.map((f) => (
-            <label key={f.id}>{f.label}
-              <textarea rows={f.rows} value={answers[f.id] ?? ''} placeholder={f.placeholder} onChange={(e) => setAnswers({ ...answers, [f.id]: e.target.value })} />
-            </label>
-          ))}
-          {talk && <p className={`small talk-length ${talk.verdict}`}>{talk.words} words · about {talk.seconds} seconds out loud{talk.verdict === 'short' ? ': add a little more' : talk.verdict === 'long' ? ': try to trim it' : ': a good length'}</p>}
-          {talk && <ReadAloudTimer />}
+        {!summary && <>
+          <details className="tips"><summary>Tips</summary><ul>{ex.tips.map((t) => <li key={t}>{t}</li>)}</ul></details>
+          <div className="plan-tabs small-tabs practice-mode" role="group" aria-label="How to practice">
+            <button type="button" className={mode === 'write' ? 'on' : ''} aria-pressed={mode === 'write'} onClick={() => setMode('write')}>✍️ Write it</button>
+            <button type="button" className={mode === 'say' ? 'on' : ''} aria-pressed={mode === 'say'} onClick={() => setMode('say')}>🎙️ Say it out loud</button>
+          </div>
+          {mode === 'say' && <>
+            <p className="small">{ex.id === 'one-minute-talk' ? 'Give your talk out loud, as if you were in front of the class. Aim for about one minute.' : asking ? 'Say your question out loud. It is turned into text and answered.' : ex.id === 'practice-asking' ? 'Say it out loud, as if you were talking to them.' : 'Talk it through out loud: what happened, and what you think went wrong.'}</p>
+            <VoicePractice key={round} ex={ex} busy={busy} onSubmit={(words, facts) => send(voiceCoachMessage(ex, words, facts, context))} />
+          </>}
+          {mode === 'write' && <form className="stack" onSubmit={ask}>
+            {ex.fields.map((f) => (
+              <label key={f.id}>{f.label}
+                <textarea rows={f.rows} value={answers[f.id] ?? ''} placeholder={f.placeholder} onChange={(e) => setAnswers({ ...answers, [f.id]: e.target.value })} />
+              </label>
+            ))}
+            {talk && <p className={`small talk-length ${talk.verdict}`}>{talk.words} words · about {talk.seconds} seconds out loud{talk.verdict === 'short' ? ': add a little more' : talk.verdict === 'long' ? ': try to trim it' : ': a good length'}</p>}
+            {talk && <ReadAloudTimer />}
+            <div className="actions">
+              <button className="primary" disabled={!answered(ex, answers) || busy}>{busy ? (asking ? 'Writing your answer…' : 'Writing your summary…') : asking ? 'Get my answer' : 'Get my summary'}</button>
+              {!answered(ex, answers) && <span className="hint small">Write a little more first.</span>}
+            </div>
+          </form>}
           {error && <p className="form-error" role="alert">{error}</p>}
-          <div className="actions">
-            <button className="primary" disabled={!answered(ex, answers) || busy}>{busy ? 'Getting a suggestion…' : attempt > 1 ? 'Get feedback on my new try' : 'Get one suggestion'}</button>
-            {!answered(ex, answers) && <span className="hint small">Write a little more in {ex.fields.length > 1 ? 'each box' : 'the box'} first.</span>}
-          </div>
-        </form>}
-        {feedback && (
+        </>}
+        {summary && (
           <div className="feedback">
-            <Message role="tutor" text={feedback} />
+            <strong className="small summary-title">{asking ? 'Your answer' : 'Your summary'}</strong>
+            <Message role="tutor" text={summary} />
             {earned && <p className="banner earned" role="status">New skill: <strong>{ex.canDo}</strong> ✓</p>}
-            {!isOutOfSyllabus(feedback) && (
-              <div className="actions">
-                <button onClick={() => { setAttempt((n) => n + 1); setFeedback(''); setEarned(false) }}>Try again with that change</button>
-                <button className="link" onClick={onBack}>I'm done for now</button>
-              </div>
-            )}
+            {error && <p className="form-error" role="alert">{error}</p>}
+            <div className="actions">
+              {done && <button onClick={copy}>{copied ? 'Copied ✓' : asking ? 'Copy answer' : 'Copy summary'}</button>}
+              <button onClick={startOver}>{asking ? 'Ask another question' : 'Start a new one'}</button>
+              <button className="link" onClick={onBack}>Back to all life skills</button>
+            </div>
           </div>
         )}
-        {ex.id === 'comeback-plan' && feedback && !isOutOfSyllabus(feedback) && (answers.step ?? '').trim() && (
+        {ex.id === 'comeback-plan' && done && (
           <div className="schedule-step">
-            <strong className="small">Put your step in Study Mate</strong>
+            <strong className="small">Put a step from your plan in Study Mate</strong>
             {scheduled ? <p className="small" role="status">Added to your assignments on the Today tab.</p> : (
               <div className="fields">
+                <label>Step<input value={step} onChange={(e) => setStep(e.target.value)} placeholder="e.g. 10 practice questions" maxLength={120} /></label>
                 <label>Do it by<input type="date" min={dateKey()} value={due} onChange={(e) => setDue(e.target.value)} /></label>
-                <button className="end" onClick={() => { onSchedule({ cls: '', title: `Comeback step: ${answers.step.trim().slice(0, 120)}`, kind: 'homework', due, difficulty: 'easy', minutes: 10 }); setScheduled(true) }}>Add to my plan</button>
+                <button className="end" disabled={!step.trim()} onClick={() => { onSchedule({ cls: '', title: `Comeback step: ${step.trim()}`, kind: 'homework', due, difficulty: 'easy', minutes: 10 }); setScheduled(true) }}>Add to my plan</button>
               </div>
             )}
           </div>

@@ -78,7 +78,7 @@ test('bullying and safety words bring up safety help', () => {
 })
 
 test('practicing how to tell an adult is coached; danger or self-harm is not', () => {
-  const rules = syllabusRules(studentContext("[Student level: Grade 7, Middle school (6-8); life skills: ask-teacher] I'm going to talk to my school counselor about this: people are making fun of me."))
+  const rules = syllabusRules(studentContext("[Student level: Grade 7, Middle school (6-8); life skills: practice-asking] I'm going to talk to my school counselor about this: people are making fun of me."))
   assert.match(rules, /practicing how to tell an adult about a problem \(such as bullying.*coach them warmly as usual/s)
   assert.match(rules, /in danger, being hurt, or thinking about hurting themselves, don't coach[\s\S]*988/)
 })

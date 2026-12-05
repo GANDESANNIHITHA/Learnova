@@ -116,7 +116,7 @@ function Behind({ today, classes, assignments, minutes, user, onAdd, onPractice 
             return <CopyBox key={cls || 'none'} text={text} label={`Message to ${cls || 'your'} teacher`} />
           })}
           <div className="actions">
-            <button onClick={() => onPractice('ask-teacher', `I'm behind${absent ? ' after missing school' : ''}. I want to ask my teacher which of these to do first, and whether I can still turn in late work: ${titles}.`)}>Practice asking my teacher</button>
+            <button onClick={() => onPractice('practice-asking', `I'm behind${absent ? ' after missing school' : ''}. I want to ask my teacher which of these to do first, and whether I can still turn in late work: ${titles}.`)}>Practice asking my teacher</button>
           </div>
         </div>
       )}
@@ -181,7 +181,7 @@ function Help({ classes, user, onPractice }) {
           <CopyBox text={helpMessage({ who, topic, details, cls, name: user })} label="Your message" />
           <ul className="small tips">{TIPS[who].map((t) => <li key={t}>{t}</li>)}</ul>
           <div className="actions">
-            <button onClick={() => onPractice('ask-teacher', `I'm going to talk to ${WHO[who].label.toLowerCase()} about this: ${details.trim()}`)}>Practice saying it</button>
+            <button onClick={() => onPractice('practice-asking', `I'm going to talk to ${WHO[who].label.toLowerCase()} about this: ${details.trim()}`)}>Practice saying it</button>
           </div>
         </>
       )}
