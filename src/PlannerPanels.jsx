@@ -4,13 +4,13 @@ import { addDays, duration, pretty } from './plan/dates.js'
 import { holidayKey, MAX_DAYS, observes } from './plan/engine.js'
 import { getHolidays, listCountries } from './plan/holidays.js'
 import { findCity } from './plan/weather.js'
-import { readScores } from './plan/scores.js'
+import { LETTERS, average, gradeOf, pct, percentFor, readScores } from './plan/scores.js'
 import { readTrips } from './plan/calendar.js'
 
 export const DAYS = ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat']
 
 export function ScoresPanel({ scores, subject, onChange }) {
-  const empty = { subject: subject || '', topic: '', score: '', max: '100', date: dateKey() }
+  const empty = { subject: subject || '', topic: '', score: '', max: '100', grade: 'B', how: 'letter', date: dateKey() }
   const [row, setRow] = useState(empty)
   const [message, setMessage] = useState('')
   const set = (key) => (e) => setRow({ ...row, [key]: e.target.value })
@@ -18,10 +18,13 @@ export function ScoresPanel({ scores, subject, onChange }) {
 
   function submit(e) {
     e.preventDefault()
-    const score = Number(row.score), max = Number(row.max)
     const name = (row.subject || subject || '').trim()
-    if (!name || !(max > 0) || score > max) return setMessage('Enter a subject, and a score no higher than the total.')
-    add([{ subject: name, topic: row.topic.trim(), score, max, date: row.date }])
+    if (!name) return setMessage('Enter a subject.')
+    // A letter grade is kept as the middle of its band (B+ = 88%), so plans can still weigh it.
+    const entry = row.how === 'letter' ? { score: percentFor(row.grade), max: 100, grade: row.grade }
+      : row.how === 'percent' ? { score: Number(row.score), max: 100 } : { score: Number(row.score), max: Number(row.max) }
+    if (row.how !== 'letter' && (row.score === '' || !(entry.max > 0) || entry.score < 0 || entry.score > entry.max)) return setMessage(row.how === 'percent' ? 'Enter a percent from 0 to 100.' : 'Enter a score no higher than the total.')
+    add([{ subject: name, topic: row.topic.trim(), ...entry, date: row.date }])
     setRow({ ...row, topic: '', score: '' }); setMessage('')
   }
   async function upload(e) {
@@ -37,21 +40,35 @@ export function ScoresPanel({ scores, subject, onChange }) {
   return (
     <details className="box">
       <summary>Past scores ({scores.length})</summary>
-      <p className="hint small">Topics you scored low in get more time, and recent scores count more. Use the same topic names as in your plan. Leave the topic blank for a whole-subject score, which changes how early you should start.</p>
+      <p className="hint small">Enter grades the US way: a letter grade (A+ to F), points (like 18 out of 20) or a percent. Topics with low grades get more time, and recent grades count more. Use the same topic names as in your plan, or leave the topic blank for a whole-subject grade.</p>
+      {scores.length > 0 && (() => { const a = average(scores); return <p className="grade-summary small">Average: <strong className={`grade-letter g-${a.letter[0]}`}>{a.letter}</strong> ({a.pct}%) · GPA about <strong>{a.gpa.toFixed(1)}</strong> on a 4.0 scale</p> })()}
       <form className="fields" onSubmit={submit}>
         <label>Subject<input value={row.subject} onChange={set('subject')} placeholder={subject || 'Subject'} list="subjects" /></label>
         <label>Topic (optional)<input value={row.topic} onChange={set('topic')} /></label>
-        <label>Score<input required type="number" min="0" step="any" value={row.score} onChange={set('score')} /></label>
-        <label>Out of<input required type="number" min="1" step="any" value={row.max} onChange={set('max')} /></label>
+        <label>Graded as
+          <select value={row.how} onChange={set('how')}>
+            <option value="letter">Letter grade (A–F)</option><option value="points">Points (e.g. 18 out of 20)</option><option value="percent">Percent</option>
+          </select>
+        </label>
+        {row.how === 'letter' && (
+          <label>Grade
+            <select value={row.grade} onChange={set('grade')}>{LETTERS.map(([l, min]) => <option key={l} value={l}>{l}{l === 'F' ? ' (below 60%)' : ` (${min}%+)`}</option>)}</select>
+          </label>
+        )}
+        {row.how === 'points' && <>
+          <label>Score<input required type="number" min="0" step="any" value={row.score} onChange={set('score')} /></label>
+          <label>Out of<input required type="number" min="1" step="any" value={row.max} onChange={set('max')} /></label>
+        </>}
+        {row.how === 'percent' && <label>Percent<input required type="number" min="0" max="100" step="any" value={row.score} onChange={set('score')} /></label>}
         <label>Date<input type="date" max={dateKey()} value={row.date} onChange={set('date')} /></label>
         <button className="end">Add score</button>
       </form>
-      <label className="small">Or import a CSV file (first row: subject,topic,score,max,date)
+      <label className="small">Or import a CSV file (first row: subject,topic,score,max,date; a score can be a letter like B+)
         <input type="file" accept=".csv,text/csv,text/plain" onChange={upload} /></label>
       {message && <p className="small" role="status">{message}</p>}
       <ul className="rows">
         {[...scores].sort((a, b) => (b.date || '').localeCompare(a.date || '')).map((s) => (
-          <li key={s.id}><span>{s.subject}{s.topic && ` · ${s.topic}`}: <strong>{s.score}/{s.max}</strong> ({Math.round((s.score / s.max) * 100)}%) {s.date}</span>
+          <li key={s.id}><span>{s.subject}{s.topic && ` · ${s.topic}`}: <strong className={`grade-letter g-${gradeOf(s)[0]}`}>{gradeOf(s)}</strong> {s.grade ? '' : `${s.score}/${s.max} · `}({Math.round(pct(s))}%) {s.date}</span>
             <button aria-label={`Remove score ${s.subject} ${s.topic}`} onClick={() => onChange((all) => all.filter((x) => x.id !== s.id))}>Remove</button></li>
         ))}
       </ul>

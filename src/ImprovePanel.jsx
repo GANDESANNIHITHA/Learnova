@@ -1,4 +1,5 @@
 import { aiTools, diagnosePrompt, helpPrompts, weakAreas } from './plan/improve.js'
+import { letterFor } from './plan/scores.js'
 
 const ARROW = { up: ' ↑ improving', down: ' ↓ dropping' }
 
@@ -10,19 +11,19 @@ export default function ImprovePanel({ scores, level, onAsk, chatBusy, onPlan })
     <details className="box improve" open={areas.length > 0}>
       <summary>Improve low marks{areas.length ? ` (${areas.length} subject${areas.length > 1 ? 's' : ''})` : ''}</summary>
       {!areas.length && (
-        <p className="hint small">{scores.length ? 'No low marks: every subject and topic is at 75% or above. Well done!'
+        <p className="hint small">{scores.length ? 'No low marks: every subject and topic is at B- (80%) or above. Well done!'
           : 'Add test scores under Past scores (with topics if you can) to see which topics need work.'}</p>
       )}
       {areas.map((a) => (
         <section key={a.subject} className="improve-subject">
-          <h3>{a.subject} <span className={`level ${a.status.replace(' ', '-')}`}>{a.pct}% overall</span></h3>
+          <h3>{a.subject} <span className={`level ${a.status.replace(' ', '-')}`}>{letterFor(a.pct)} · {a.pct}% overall</span></h3>
           {a.topics.length > 0 ? (
             <ul className="rows">
               {a.topics.map((t) => {
                 const ask = helpPrompts(a.subject, t.name, t.pct)
                 return (
                   <li key={t.name}>
-                    <span><strong>{t.name}</strong>: {t.pct}% <span className={`level ${t.status.replace(' ', '-')}`}>{t.status}</span>{ARROW[t.trend] ?? ''}</span>
+                    <span><strong>{t.name}</strong>: {letterFor(t.pct)} ({t.pct}%) <span className={`level ${t.status.replace(' ', '-')}`}>{t.status}</span>{ARROW[t.trend] ?? ''}</span>
                     <span className="actions">
                       <button disabled={chatBusy} onClick={() => onAsk(ask.explain)}>Explain</button>
                       <button disabled={chatBusy} onClick={() => onAsk(ask.practice)}>Practice questions</button>

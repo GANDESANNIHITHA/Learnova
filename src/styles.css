@@ -426,3 +426,15 @@ h1 { background: linear-gradient(135deg, var(--brand), var(--brand-2)); -webkit-
 /* Storm: replan around it */
 .storm-box { display: flex; justify-content: space-between; align-items: center; gap: 12px; flex-wrap: wrap; border: 1px solid #c7d2fe; border-left: 4px solid #6366f1; background: #eef2ff; border-radius: 12px; padding: 10px 14px; }
 .storm-box p { margin: 2px 0 0; } .storm-box.on { border-color: #a5b4fc; background: #e0e7ff; } .storm-box .inline { display: flex; gap: 8px; align-items: center; } .storm-box select { width: auto; }
+/* My classes: suggestions */
+.class-ideas { display: flex; flex-direction: column; gap: 4px; } .class-ideas .idea { padding: 3px 9px; font-size: .78rem; border-style: dashed; border-radius: 999px; background: transparent; }
+.class-ideas .idea:hover:not(:disabled) { background: #e9f8ee; border-style: solid; } .my-classes .hint { margin: 0; }
+/* Letter grades */
+.grade-summary { margin: 0; } .grade-letter { display: inline-block; min-width: 1.9em; text-align: center; border-radius: 6px; padding: 0 5px; font-weight: 700; }
+.grade-letter.g-A { background: #d1fae5; color: #065f46; } .grade-letter.g-B { background: #dbeafe; color: #1e40af; } .grade-letter.g-C { background: #fef3c7; color: #92400e; }
+.grade-letter.g-D { background: #ffedd5; color: #9a3412; } .grade-letter.g-F { background: #fee2e2; color: #991b1b; }
+/* Classes the student added sit with their level's subjects */
+.level-subjects .chip.own { border: 1px solid #a7f3d0; } .level-subjects .chip.own button { font-size: .82rem; }
+.level-subjects .chip.own.new { animation: added 1.6s ease-out; } @keyframes added { 0% { box-shadow: 0 0 0 4px #34d39966; } 100% { box-shadow: 0 0 0 0 #34d39900; } }
+@media (prefers-reduced-motion: reduce) { .level-subjects .chip.own.new { animation: none; } }
+.class-added { margin: 0; color: #065f46; }

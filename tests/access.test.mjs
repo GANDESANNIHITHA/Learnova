@@ -69,3 +69,17 @@ test('after logging in, students see a reminder to study regularly', async () =>
   assert.match(html, /Study a little every day/)
   assert.match(html, /Set a daily reminder/)
 })
+
+test('a class the student adds appears with their grade\'s subjects, at every grade from K to 12', async () => {
+  await auth.signUp('student5', 'password123', false)
+  stores.local.set('studymate.data.student5', JSON.stringify({ myClasses: ['AP Biology', 'Band'] }))
+  for (const [level, grade, label, core] of [['elem', 'K', 'Kindergarten', 'Math'], ['elem', '3', 'Grade 3', 'Science'], ['middle', '7', 'Grade 7', 'Life Science'], ['high', '11', 'Grade 11', 'Physics']]) {
+    stores.local.set('studymate.level', level); stores.local.set('studymate.grade', grade)
+    const html = page()
+    const subjects = html.match(/<div class="chips level-subjects">([\s\S]*?)<\/div>/)?.[1] ?? ''
+    assert.ok(subjects.includes(`>${core}</button>`), `${label}: core subject`)
+    for (const c of ['AP Biology', 'Band']) assert.ok(subjects.includes(`>${c}</button>`), `${label}: ${c} is in the level's subjects`)
+    assert.match(html, /Add a class to my subjects/)
+    assert.match(html, new RegExp(`Classes you add appear with your ${label} subjects`))
+  }
+})

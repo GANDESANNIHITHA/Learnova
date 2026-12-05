@@ -210,6 +210,20 @@ export function course(levelId, grade) {
 export const CLASS_NAME = /^[\p{L}\p{N} &+.,'()/-]{2,40}$/u
 export const MAX_OWN_CLASSES = 12
 
+// Classes students often take beyond their grade's core subjects (electives, Honors and AP, languages, the arts).
+export const CLASS_SUGGESTIONS = {
+  elem: ['Spanish', 'French', 'Gifted and Talented', 'Coding Club', 'STEM Lab', 'Library', 'Band', 'Choir', 'Reading Intervention', 'Math Club'],
+  middle: ['Algebra I (Honors)', 'Pre-Algebra (Honors)', 'Spanish I', 'French I', 'Chinese I', 'Band', 'Orchestra', 'Choir', 'Art', 'Theater', 'Robotics', 'Coding', 'Journalism', 'Speech and Debate', 'Family and Consumer Science', 'Technology Education'],
+  high: ['AP Biology', 'AP Chemistry', 'AP Physics 1', 'AP Calculus AB', 'AP Calculus BC', 'AP Statistics', 'AP Computer Science A', 'AP Computer Science Principles', 'AP English Language', 'AP English Literature', 'AP U.S. History', 'AP World History', 'AP Human Geography', 'AP Psychology', 'AP Environmental Science', 'AP Macroeconomics', 'AP U.S. Government', 'Honors English', 'Honors Chemistry', 'Precalculus', 'Psychology', 'Sociology', 'Personal Finance', 'Spanish II', 'Spanish III', 'French II', 'Anatomy and Physiology', 'Engineering', 'Health Science', 'Marketing', 'Band', 'Choir', 'Art', 'Theater', 'Journalism', 'Speech and Debate'],
+  college: ['Calculus II', 'Linear Algebra', 'Statistics', 'Organic Chemistry', 'Microeconomics', 'Macroeconomics', 'Psychology 101', 'English Composition', 'Public Speaking', 'Data Structures', 'Accounting', 'Biology 101'],
+  masters: ['Research Methods', 'Advanced Statistics', 'Machine Learning', 'Thesis Writing', 'Project Management', 'Data Visualization', 'Corporate Finance', 'Epidemiology'],
+}
+// Suggestions not already in the student's list, matching what they are typing (if anything).
+export function suggestClasses(levelId, taken = [], query = '') {
+  const have = new Set(taken.map((c) => c.toLowerCase())), q = query.trim().toLowerCase()
+  return (CLASS_SUGGESTIONS[levelId] ?? []).filter((c) => !have.has(c.toLowerCase()) && (!q || c.toLowerCase().includes(q)))
+}
+
 // The tutor's fixed reply to questions outside the student's syllabus (see server/syllabus.mjs).
 // The app shows it as an out-of-syllabus alert, and the tutor does not count it as a free question.
 export const OUT_OF_SYLLABUS = 'Sorry, that question is out of your syllabus, so I can’t answer it.'

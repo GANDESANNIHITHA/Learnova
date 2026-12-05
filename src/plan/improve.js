@@ -3,7 +3,8 @@
 import { addDays } from './dates.js'
 import { subjectScore, topicScore } from './engine.js'
 
-export const NEEDS_WORK = 60, COULD_IMPROVE = 75
+// In US letter grades: D or F (below 70%) needs work, a C (below 80%) could improve, B- or better is fine.
+export const NEEDS_WORK = 70, COULD_IMPROVE = 80
 const key = (s) => s.trim().toLowerCase()
 const pctOf = (s) => (s.score / s.max) * 100
 export const status = (pct) => (pct < NEEDS_WORK ? 'needs work' : pct < COULD_IMPROVE ? 'could improve' : 'good')

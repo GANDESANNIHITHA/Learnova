@@ -7,13 +7,13 @@ const s = (subject, topic, score, date = '2026-11-01', max = 100) => ({ subject,
 const grade9 = course('high', '9').topics
 
 test('marks are sorted into needs work, could improve and good', () => {
-  assert.deepEqual([45, 59.9, 60, 74, 75, 100].map(status), ['needs work', 'needs work', 'could improve', 'could improve', 'good', 'good'])
+  assert.deepEqual([45, 59.9, 65, 69.9, 70, 79, 80, 100].map(status), ['needs work', 'needs work', 'needs work', 'needs work', 'could improve', 'could improve', 'good', 'good']) // D/F, C, B- and up
 })
 
 test('finds the weak topics, weakest first, and leaves out good ones', () => {
-  const [area] = weakAreas([s('Algebra I', 'Quadratics', 40), s('Algebra I', 'Functions', 68), s('Algebra I', 'Linear equations', 90)], grade9)
+  const [area] = weakAreas([s('Algebra I', 'Quadratics', 40), s('Algebra I', 'Functions', 75), s('Algebra I', 'Linear equations', 90)], grade9)
   assert.equal(area.subject, 'Algebra I')
-  assert.deepEqual(area.topics.map((t) => [t.name, t.pct, t.status]), [['Quadratics', 40, 'needs work'], ['Functions', 68, 'could improve']])
+  assert.deepEqual(area.topics.map((t) => [t.name, t.pct, t.status]), [['Quadratics', 40, 'needs work'], ['Functions', 75, 'could improve']]) // F, C
 })
 
 test('recent marks count more, and the trend shows whether a topic is improving', () => {

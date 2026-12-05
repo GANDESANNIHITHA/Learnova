@@ -5,7 +5,7 @@ import StudyReminder from './StudyReminder.jsx'
 import TodayView from './TodayView.jsx'
 import LifeSkillsView from './LifeSkillsView.jsx'
 import MyWeekView from './MyWeekView.jsx'
-import { CLASS_NAME, MAX_OWN_CLASSES } from './curriculum.js'
+import { CLASS_NAME, MAX_OWN_CLASSES, suggestClasses } from './curriculum.js'
 import { atTime, freeUsage, freeUsedUp, sendMessage } from './api.js'
 import { draftAfter, outgoing, withMessage } from './chat.js'
 import { read, write, readJson, newSessionId } from './storage.js'
@@ -144,14 +144,21 @@ export default function Workspace({ user, portal, onUsePortal, onLeavePortal, on
   const myClasses = data.myClasses ?? []
   const classes = [...new Set([...level.subjects, ...myClasses])]
   const tutorLabel = myClasses.length ? `${level.label}; my classes: ${myClasses.join(', ')}` : level.label
+  const [moreClasses, setMoreClasses] = useState(false)
+  const [classAdded, setClassAdded] = useState('')
+  const justAdded = classAdded
+  const levelName = level.grade ? gradeLabel(level.grade) : level.label
   function addClass(e) {
     e.preventDefault()
-    const name = newClass.trim().replace(/\s+/g, ' ')
+    addClassName(newClass)
+  }
+  function addClassName(text) {
+    const name = text.trim().replace(/\s+/g, ' ')
     if (!CLASS_NAME.test(name)) return setClassNote('Use 2-40 letters, numbers and simple punctuation, like "AP U.S. History" or "Spanish II".')
     if (classes.some((c) => c.toLowerCase() === name.toLowerCase())) return setClassNote(`${name} is already in your list.`)
     if (myClasses.length >= MAX_OWN_CLASSES) return setClassNote(`You can add up to ${MAX_OWN_CLASSES} of your own classes.`)
     setData((d) => ({ ...d, myClasses: [...(d.myClasses ?? []), name] }))
-    setNewClass(''); setClassNote('')
+    setNewClass(''); setClassNote(''); setClassAdded(name)
   }
   const studiedToday = () => setData((d) => ({ ...d, active: markActive(d.active, dateKey()) }))
   // Life skills: the tutor coaches one practice exercise; its feedback stays on the Life skills screen, not in the chat.
@@ -199,26 +206,38 @@ export default function Workspace({ user, portal, onUsePortal, onLeavePortal, on
             </label>
           )}
           <p className="hint small">{level.grades ? `${gradeLabel(level.grade)} subjects (US curriculum). Tap one to see its syllabus.` : 'Tap a subject to see its syllabus.'}</p>
-          <div className="chips">
+          <div className="chips level-subjects">
             {level.subjects.map((s) => (
               <button key={s} disabled={busy} onClick={() => ask(`Show me the ${s} syllabus`)}>{s}</button>
             ))}
+            {myClasses.map((c) => (
+              <span key={c} className={`chip own${c === justAdded ? ' new' : ''}`} title="A class you added"><button disabled={busy} onClick={() => ask(`Help me get started in my ${c} class: what is it usually about at my level?`)}>{c}</button>
+                <button className="remove" aria-label={`Remove ${c} from my subjects`} onClick={() => { setData((d) => ({ ...d, myClasses: d.myClasses.filter((x) => x !== c) })); setClassAdded('') }}>✕</button></span>
+            ))}
           </div>
           <div className="my-classes">
-            <strong className="small">My classes</strong>
-            {myClasses.length > 0 && (
-              <div className="chips">
-                {myClasses.map((c) => (
-                  <span key={c} className="chip own"><button disabled={busy} onClick={() => ask(`Help me get started in my ${c} class: what is it usually about at my level?`)}>{c}</button>
-                    <button className="remove" aria-label={`Remove ${c}`} onClick={() => setData((d) => ({ ...d, myClasses: d.myClasses.filter((x) => x !== c) }))}>✕</button></span>
-                ))}
-              </div>
-            )}
+            <strong className="small">Add a class to my subjects</strong>
             <form className="add-class" onSubmit={addClass}>
               <input value={newClass} onChange={(e) => setNewClass(e.target.value)} placeholder="Add my own class, e.g. Algebra I Honors" aria-label="Add my own class" maxLength={40} />
               <button disabled={!newClass.trim()}>Add</button>
             </form>
             {classNote && <p className="small form-error" role="status">{classNote}</p>}
+            {classAdded && !classNote && <p className="small class-added" role="status">✓ {classAdded} was added to your {levelName} subjects above.</p>}
+            {(() => {
+              const ideas = suggestClasses(level.id, classes, newClass)
+              const shown = moreClasses || newClass.trim() ? ideas : ideas.slice(0, 6)
+              if (!ideas.length || myClasses.length >= MAX_OWN_CLASSES) return null
+              return (
+                <div className="class-ideas">
+                  <span className="hint small">{newClass.trim() ? 'Matching classes:' : 'Taking something else? Tap to add:'}</span>
+                  <div className="chips">
+                    {shown.map((c) => <button key={c} type="button" className="idea" onClick={() => addClassName(c)}>+ {c}</button>)}
+                    {!newClass.trim() && ideas.length > 6 && <button type="button" className="link" onClick={() => setMoreClasses(!moreClasses)}>{moreClasses ? 'Fewer' : `More (${ideas.length - 6})`}</button>}
+                  </div>
+                </div>
+              )
+            })()}
+            <p className="hint small">Classes you add appear with your {levelName} subjects (in green), and the tutor helps with them at your level.</p>
           </div>
         </div>
         <StudyCalendar hours={data.hours} plans={data.plans} onSave={saveHours} />
