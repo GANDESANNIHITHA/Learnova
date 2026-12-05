@@ -24,6 +24,8 @@ import { activePass, proActive, readPro } from './pro.js'
 import { applyTheme, themeFor, themeMessage, themePref } from './themes.js'
 import { ThemeFigure } from './ThemeArt.jsx'
 import { ThemeBuddy, ThemePicker } from './ThemePanel.jsx'
+import Dashboard from './Dashboard.jsx'
+import { logActivity, markVisit, newBadges } from './plan/dashboard.js'
 
 // One workspace per logged-in user, saved in this browser. App shows the sign-in screen to everyone else.
 export default function Workspace({ user, portal, onUsePortal, onLeavePortal, onLogout }) {
@@ -43,7 +45,7 @@ export default function Workspace({ user, portal, onUsePortal, onLeavePortal, on
   const [usage, setUsage] = useState(freeUsage)
   const [pro, setPro] = useState(() => readPro(user)) // Applettek Pro: the request and, once approved, the pass
   const isPro = proActive(pro)
-  const [tab, setTab] = useState('today')
+  const [tab, setTab] = useState('dashboard') // each student's own dashboard opens first
   const [newClass, setNewClass] = useState('')
   const [classNote, setClassNote] = useState('')
   const [focus, setFocus] = useState(null)
@@ -96,6 +98,13 @@ export default function Workspace({ user, portal, onUsePortal, onLeavePortal, on
     }, 4000)
     return () => clearTimeout(timer)
   }, [data.plans, data.prefs.autoReschedule, tick])
+  // The student's dashboard: made on their first login, with each day they open StudyMate.
+  useEffect(() => { const today = dateKey(); setData((d) => ({ ...d, joined: d.joined ?? today, visits: markVisit(d.visits, today) })) }, [tick])
+  // Badges are saved with the day they were earned.
+  useEffect(() => {
+    const earned = newBadges(data, dateKey())
+    if (Object.keys(earned).length) setData((d) => ({ ...d, badges: { ...d.badges, ...earned } }))
+  }, [data])
   // Scroll to the newest message; an empty chat stays at the top so its welcome is in view.
   useEffect(() => { if (messages.length || busy) bottom.current?.scrollIntoView({ block: 'end' }) }, [messages.length, busy, currentId, tab])
   // The daily study reminder: while StudyMate is open, a notification at the student's chosen time on days without study.
@@ -131,6 +140,7 @@ export default function Workspace({ user, portal, onUsePortal, onLeavePortal, on
     try {
       const reply = await sendMessage(id, outgoing(clean, tutorLabel), { attachments, pro: activePass(pro), onWait: () => setWaking((w) => ({ ...w, [id]: true })) })
       addMessage(id, { role: 'tutor', text: reply })
+      setData((d) => ({ ...d, log: logActivity(d.log, dateKey(), 'questions') })) // for today's challenges
       if (!isOutOfSyllabus(reply)) studiedToday() // asking the tutor about the syllabus counts as a study day
     } catch (e) {
       setErrors((all) => ({ ...all, [id]: { message: e.message, text: clean, attachments, limited: !!e.limited } }))
@@ -258,6 +268,7 @@ export default function Workspace({ user, portal, onUsePortal, onLeavePortal, on
       </aside>
       <main>
         <div className="tabs">
+          <button className={tab === 'dashboard' ? 'on' : ''} aria-pressed={tab === 'dashboard'} onClick={() => setTab('dashboard')}>Dashboard</button>
           <button className={tab === 'today' ? 'on' : ''} aria-pressed={tab === 'today'} onClick={() => setTab('today')}>Today</button>
           <button className={tab === 'chat' ? 'on' : ''} aria-pressed={tab === 'chat'} onClick={() => setTab('chat')}>Chat</button>
           <button className={tab === 'plan' ? 'on' : ''} aria-pressed={tab === 'plan'} onClick={() => setTab('plan')}>Study planner</button>
@@ -281,6 +292,10 @@ export default function Workspace({ user, portal, onUsePortal, onLeavePortal, on
         {tab === 'week' && <MyWeekView data={data} update={update} setPrefs={setPrefs} level={level} classes={classes} onAsk={ask} chatBusy={busy} />}
         {tab === 'skills' && <LifeSkillsView progress={data.lifeSkills} setProgress={(fn) => setData((d) => ({ ...d, lifeSkills: fn(d.lifeSkills ?? {}) }))} focus={skillFocus} coach={coach} onSchedule={addAssignment} level={level} />}
         {tab === 'plan' && <Planner key={focus?.at ?? 'plans'} focus={focus?.id} level={level} data={data} update={update} onAsk={ask} chatBusy={busy} />}
+        {tab === 'dashboard' && <div className="dash-scroll">
+          <StudyReminder data={data} today={dateKey()} prefs={data.prefs} setPrefs={setPrefs} onPlan={() => setTab('plan')} onStudied={studiedToday} />
+          <Dashboard data={data} user={user} level={level} theme={theme} today={dateKey()} onGo={setTab} />
+        </div>}
         {tab === 'today' && <>
         <StudyReminder data={data} today={dateKey()} prefs={data.prefs} setPrefs={setPrefs} onPlan={() => setTab('plan')} onStudied={studiedToday} />
         <TodayView data={data} update={update} setPrefs={setPrefs} level={level} classes={classes} onAsk={ask} onDraft={(t) => { setTab('chat'); setDraft(t) }} onPractice={practice} onOpenWeek={() => setTab('week')} chatBusy={busy} user={user} onStudied={studiedToday} />

@@ -34,7 +34,8 @@ test('after creating an account the app opens, and logging out closes it again',
   await auth.signUp('student1', 'password123', false)
   let html = page()
   assert.match(html, /Hi, <strong>student1<\/strong>/)
-  assert.match(html, /What to work on tonight/) // the Today screen opens first
+  assert.match(html, /Welcome to your dashboard, student1! 🎉/) // each student's own dashboard opens first
+  assert.match(html, /My streak calendar/)
   assert.doesNotMatch(html, /Log in to StudyMate/)
   auth.logOut()
   html = page()
