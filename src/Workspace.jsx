@@ -3,6 +3,7 @@ import { LEVELS, course, gradeLabel, isOutOfSyllabus } from './curriculum.js'
 import { markActive, reminderDue, studyNudge } from './plan/habits.js'
 import StudyReminder from './StudyReminder.jsx'
 import TodayView from './TodayView.jsx'
+import LifeSkillsView from './LifeSkillsView.jsx'
 import { CLASS_NAME, MAX_OWN_CLASSES } from './curriculum.js'
 import { atTime, freeUsage, freeUsedUp, sendMessage } from './api.js'
 import { draftAfter, outgoing, withMessage } from './chat.js'
@@ -146,6 +147,17 @@ export default function Workspace({ user, onLogout }) {
     setNewClass(''); setClassNote('')
   }
   const studiedToday = () => setData((d) => ({ ...d, active: markActive(d.active, dateKey()) }))
+  // Life skills: the tutor coaches one practice exercise; its feedback stays on the Life skills screen, not in the chat.
+  const [skillFocus, setSkillFocus] = useState(null)
+  const practice = (id, context = '') => { setSkillFocus({ id, context, at: Date.now() }); setTab('skills') }
+  async function coach(sessionId, ex, text) {
+    try {
+      const reply = await sendMessage(sessionId, outgoing(text, `${tutorLabel}; life skills: ${ex.id}`))
+      if (!isOutOfSyllabus(reply)) studiedToday()
+      return reply
+    } finally { setUsage(freeUsage()) }
+  }
+  const addAssignment = (a) => setData((d) => ({ ...d, assignments: [...(d.assignments ?? []), { id: newSessionId(), created: dateKey(), done: false, ...a }] }))
 
   function deleteChat(id) {
     deleted.current.add(id)
@@ -214,6 +226,7 @@ export default function Workspace({ user, onLogout }) {
           <button className={tab === 'today' ? 'on' : ''} aria-pressed={tab === 'today'} onClick={() => setTab('today')}>Today</button>
           <button className={tab === 'chat' ? 'on' : ''} aria-pressed={tab === 'chat'} onClick={() => setTab('chat')}>Chat</button>
           <button className={tab === 'plan' ? 'on' : ''} aria-pressed={tab === 'plan'} onClick={() => setTab('plan')}>Study planner</button>
+          <button className={tab === 'skills' ? 'on' : ''} aria-pressed={tab === 'skills'} onClick={() => setTab('skills')}>Life skills</button>
         </div>
         {saveFailed && <p className="form-error" role="alert">Your browser couldn't save data. It will be lost when you close this page.</p>}
         {moved.map((p) => (
@@ -226,10 +239,11 @@ export default function Workspace({ user, onLogout }) {
             </span>
           </div>
         ))}
+        {tab === 'skills' && <LifeSkillsView progress={data.lifeSkills} setProgress={(fn) => setData((d) => ({ ...d, lifeSkills: fn(d.lifeSkills ?? {}) }))} focus={skillFocus} coach={coach} onSchedule={addAssignment} level={level} />}
         {tab === 'plan' && <Planner key={focus?.at ?? 'plans'} focus={focus?.id} level={level} data={data} update={update} onAsk={ask} chatBusy={busy} />}
         {tab === 'today' && <>
         <StudyReminder data={data} today={dateKey()} prefs={data.prefs} setPrefs={setPrefs} onPlan={() => setTab('plan')} onStudied={studiedToday} />
-        <TodayView data={data} update={update} setPrefs={setPrefs} level={level} classes={classes} onAsk={ask} onDraft={(t) => { setTab('chat'); setDraft(t) }} chatBusy={busy} user={user} onStudied={studiedToday} />
+        <TodayView data={data} update={update} setPrefs={setPrefs} level={level} classes={classes} onAsk={ask} onDraft={(t) => { setTab('chat'); setDraft(t) }} onPractice={practice} chatBusy={busy} user={user} onStudied={studiedToday} />
         </>}
         {tab === 'chat' && <>
         <div className="messages" aria-live="polite">

@@ -1,5 +1,6 @@
 // Keeps the tutor inside the student's syllabus. Uses the same curriculum as the app (src/curriculum.js).
 import { CLASS_NAME, GRADES, LEVELS, MAX_OWN_CLASSES, OUT_OF_SYLLABUS, TOPICS, gradeLabel, isOutOfSyllabus } from '../src/curriculum.js'
+import { exercise } from '../src/lifeSkills.js'
 
 export { OUT_OF_SYLLABUS, isOutOfSyllabus } // the reply text is shared with the app, which shows it as an alert
 export { CLASS_NAME, MAX_OWN_CLASSES } // the student's own class names are checked the same way in the app
@@ -7,11 +8,13 @@ export { CLASS_NAME, MAX_OWN_CLASSES } // the student's own class names are chec
 // Reads "[Student level: Grade 6, Middle school (6-8); my classes: Band, Spanish II] question" into the student's
 // level, grade and subjects. Their own classes join the subjects, so questions about them are in the syllabus.
 export function studentContext(message) {
-  const m = /^\s*\[Student level: ([^\]]{1,600})\]\s*([\s\S]*)$/.exec(message)
+  const m = /^\s*\[Student level: ([^\]]{1,800})\]\s*([\s\S]*)$/.exec(message)
   if (!m) return { label: null, levelId: null, grade: null, young: false, subjects: null, question: message.trim() }
-  const [levelPart, classPart = ''] = m[1].split(/;\s*my classes:\s*/i)
+  const [head, skillPart = ''] = m[1].split(/;\s*life skills:\s*/i)
+  const [levelPart, classPart = ''] = head.split(/;\s*my classes:\s*/i)
   const own = classPart.split(/\s*,\s*(?![^()]*\))/).map((c) => c.trim()).filter((c) => CLASS_NAME.test(c)).slice(0, MAX_OWN_CLASSES)
   const context = levelContext(levelPart.trim(), m[2].trim())
+  context.lifeSkill = exercise(skillPart.trim()) ?? null // a life-skills practice: coached, not judged against the subjects
   if (own.length) context.subjects = { ...(context.subjects ?? {}), ...Object.fromEntries(own.filter((c) => !context.subjects?.[c]).map((c) => [c, ['(one of the student\'s own classes: help with its schoolwork at this level)']])) }
   return context
 }
@@ -78,6 +81,7 @@ export function outOfSyllabusReply(ctx, kind) {
 
 // Rules added to the AI's instructions for every question.
 export function syllabusRules(ctx) {
+  if (ctx.lifeSkill) return lifeSkillRules(ctx)
   const list = ctx.subjects ? Object.entries(ctx.subjects).map(([s, t]) => `- ${s}: ${t.join(', ')}`).join('\n') : null
   return `
 Stay inside the syllabus. ${list ? `This student is in ${ctx.label}. Their subjects and usual topics are:\n${list}` : 'Only help with school and study subjects.'}
@@ -88,3 +92,22 @@ For anything out of syllabus, do not answer and give no hints. Reply with exactl
 ${outOfSyllabusReply(ctx)}`
 }
 
+
+// Life-skills practice (src/lifeSkills.js): the tutor coaches the student's response to one school situation.
+export function lifeSkillRules(ctx) {
+  const ex = ctx.lifeSkill
+  return `
+This is a life-skills practice for a student${ctx.label ? ` in ${ctx.label}` : ''}: "${ex.title}". The situation: ${ex.situation}
+The student wrote what they would say or do. Coach them like a kind, encouraging teacher. ${ex.coach}
+Reply in this shape, under 130 words, with no score or grade:
+**What works:** one sentence.
+**One thing to try:** one specific suggestion.
+**Example:** one short improved line in quotes.
+If the student said it out loud, the message has what they said and "Delivery measured by Study Mate". Then also add, after the example:
+**Delivery:** one encouraging tip about the most useful measurement (pace, filler words, long pauses or voice variety). Never comment on their accent or the sound of their voice itself.
+Then end with: "Try again with that change."
+On a second or later try, first say in a few words what improved.
+If the student mentions being hurt, bullied, unsafe or in crisis, don't coach: kindly tell them to talk to a trusted adult such as a parent, teacher or school counselor today, and in the US they can call or text 988 at any time.
+If what they wrote has nothing to do with this practice, or is unsafe or not suitable for this age, reply with exactly this and nothing more:
+${outOfSyllabusReply(ctx)}`
+}

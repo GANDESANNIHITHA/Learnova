@@ -4,10 +4,11 @@ import {
   DIFFICULTY, GROUPS, KINDS, catchUpPlan, directionsPrompt, dueGroup, dueLabel, dueList, dueText, isBig, milestones, missedFromLast,
   nextAction, parsePasted, planTonight, rubricChecklist, stuckPrompt, teacherMessage, testPrompt,
 } from './plan/assignments.js'
+import { rehearsals } from './lifeSkills.js'
 
 // Today: what's due, what to work on first tonight, and how to get unstuck.
 // "I'm stuck": the student types the problem (or switches to Chat to add a photo), and the tutor explains only the first step.
-function StuckBox({ a, onAsk, onDraft, chatBusy, onClose }) {
+function StuckBox({ a, onAsk, onDraft, onPractice, chatBusy, onClose }) {
   const [problem, setProblem] = useState('')
   return (
     <form className="stuck-box stack" onSubmit={(e) => { e.preventDefault(); onAsk(stuckPrompt(a, problem)); onClose() }}>
@@ -17,13 +18,14 @@ function StuckBox({ a, onAsk, onDraft, chatBusy, onClose }) {
       <div className="actions">
         <button className="primary" disabled={!problem.trim() || chatBusy}>Show me the first step</button>
         <button type="button" onClick={() => { onDraft(stuckPrompt(a)); onClose() }}>Use a photo instead</button>
+        <button type="button" onClick={() => { onPractice('ask-teacher', `I'm stuck on my ${a.cls ? `${a.cls} ` : ''}${KINDS[a.kind].toLowerCase()}: "${a.title}".`); onClose() }}>Practice asking my teacher</button>
         <button type="button" className="link" onClick={onClose}>Cancel</button>
       </div>
     </form>
   )
 }
 
-export default function TodayView({ data, update, setPrefs, level, classes, onAsk, onDraft, chatBusy, user, onStudied }) {
+export default function TodayView({ data, update, setPrefs, level, classes, onAsk, onDraft, onPractice, chatBusy, user, onStudied }) {
   const [stuck, setStuck] = useState(null)
   const today = dateKey()
   const assignments = data.assignments ?? []
@@ -31,7 +33,8 @@ export default function TodayView({ data, update, setPrefs, level, classes, onAs
   const log = data.tonight
   const last = log?.date === today ? log.previous : log // the plan from the last day StudyMate was open
   const missed = missedFromLast(last, assignments, today)
-  const plan = planTonight(assignments, today, minutes, { carried: missed.map((a) => a.id) })
+  const rehearse = rehearsals(assignments, today).slice(0, Math.floor(minutes / 10)) // 5 minutes each, when there's time for more than that
+  const plan = planTonight(assignments, today, minutes - rehearse.length * 5, { carried: missed.map((a) => a.id) })
   const doneTonight = new Set(log?.date === today ? log.done ?? [] : [])
   const items = plan.items.map((i) => ({ ...i, a: assignments.find((a) => a.id === i.id) }))
   const planKey = JSON.stringify(plan.items.map(({ id, minutes: m }) => [id, m]))
@@ -86,6 +89,16 @@ export default function TodayView({ data, update, setPrefs, level, classes, onAs
         {!assignments.some((a) => !a.done) ? <p className="hint small">Add what's due below, and StudyMate makes a plan for the time you have.</p>
           : !items.length ? <p className="hint small">Nothing due in the next two weeks needs time tonight. Enjoy the break, or add more below.</p> : (
             <ol className="plan-list">
+              {rehearse.map((r) => (
+                <li key={r.id} className={doneTonight.has(r.id) ? 'done rehearsal' : 'rehearsal'}>
+                  <span className="slot">5 min</span>
+                  <span className="what"><strong>{r.action}</strong><small>Life skills · Give a One-Minute Talk · presentation due {dueText(r.due, today)}</small></span>
+                  <span className="actions">
+                    {doneTonight.has(r.id) ? <span className="tag">Done ✓</span> : <button onClick={() => { markTonight(r.id); onStudied() }}>Rehearsed</button>}
+                    <button onClick={() => onPractice('one-minute-talk', `I'm rehearsing for my presentation "${assignments.find((a) => a.id === r.assignmentId)?.title}", due ${dueText(r.due, today)}.`)}>Practice now</button>
+                  </span>
+                </li>
+              ))}
               {items.map((it) => {
                 const done = doneTonight.has(it.id) || it.a.done
                 const test = it.a.kind === 'test' || it.a.kind === 'quiz'
@@ -102,7 +115,7 @@ export default function TodayView({ data, update, setPrefs, level, classes, onAs
                       {test ? <button disabled={chatBusy} onClick={() => onAsk(testPrompt(it.a))}>Quiz me</button>
                         : <button disabled={chatBusy} aria-expanded={stuck === it.id} onClick={() => setStuck(stuck === it.id ? null : it.id)}>I'm stuck</button>}
                     </span>
-                    {stuck === it.id && <StuckBox a={it.a} onAsk={onAsk} onDraft={onDraft} chatBusy={chatBusy} onClose={() => setStuck(null)} />}
+                    {stuck === it.id && <StuckBox a={it.a} onAsk={onAsk} onDraft={onDraft} onPractice={onPractice} chatBusy={chatBusy} onClose={() => setStuck(null)} />}
                   </li>
                 )
               })}
@@ -113,7 +126,7 @@ export default function TodayView({ data, update, setPrefs, level, classes, onAs
       </section>
 
       <AddAssignments today={today} classes={classes} onAdd={add} />
-      <DueList assignments={assignments} today={today} change={change} onAsk={onAsk} onDraft={onDraft} chatBusy={chatBusy}
+      <DueList assignments={assignments} today={today} change={change} onAsk={onAsk} onDraft={onDraft} onPractice={onPractice} chatBusy={chatBusy}
         onRemove={(id) => update((d) => ({ assignments: (d.assignments ?? []).filter((a) => a.id !== id) }))} onDone={onStudied} />
       <AbsenceHelper today={today} classes={classes} user={user} onAdd={add} />
     </div>
@@ -205,7 +218,7 @@ function AddAssignments({ today, classes, onAdd }) {
 }
 const todayMinus = (today) => `${Number(today.slice(0, 4)) - 1}${today.slice(4)}`
 
-function DueList({ assignments, today, change, onAsk, onDraft, chatBusy, onRemove, onDone }) {
+function DueList({ assignments, today, change, onAsk, onDraft, onPractice, chatBusy, onRemove, onDone }) {
   const [view, setView] = useState('week')
   const list = dueList(assignments, today, view)
   const finished = assignments.filter((a) => a.done).length
@@ -223,7 +236,7 @@ function DueList({ assignments, today, change, onAsk, onDraft, chatBusy, onRemov
         {list.map((a) => {
           const g = dueGroup(a.due, today), head = g !== group ? (group = g, GROUPS[g]) : null
           return [head && <li key={`h-${g}`} className={`group-head ${g}`}>{head}</li>,
-            <Assignment key={a.id} a={a} today={today} change={change} onAsk={onAsk} onDraft={onDraft} chatBusy={chatBusy} onRemove={() => onRemove(a.id)} onDone={onDone} />]
+            <Assignment key={a.id} a={a} today={today} change={change} onAsk={onAsk} onDraft={onDraft} onPractice={onPractice} chatBusy={chatBusy} onRemove={() => onRemove(a.id)} onDone={onDone} />]
         })}
       </ul>
       {finished > 0 && list.length > 0 && <p className="hint small">{finished} finished.</p>}
@@ -231,7 +244,7 @@ function DueList({ assignments, today, change, onAsk, onDraft, chatBusy, onRemov
   )
 }
 
-function Assignment({ a, today, change, onAsk, onDraft, chatBusy, onRemove, onDone }) {
+function Assignment({ a, today, change, onAsk, onDraft, onPractice, chatBusy, onRemove, onDone }) {
   const [open, setOpen] = useState(false)
   const [stuck, setStuck] = useState(false)
   const [directions, setDirections] = useState(a.directions ?? '')
@@ -266,7 +279,7 @@ function Assignment({ a, today, change, onAsk, onDraft, chatBusy, onRemove, onDo
             {(a.kind === 'test' || a.kind === 'quiz') && <button disabled={chatBusy} onClick={() => onAsk(testPrompt(a))}>Quiz me</button>}
             <button className="link danger" onClick={() => { if (window.confirm(`Remove "${a.title}"?`)) onRemove() }}>Remove</button>
           </div>
-          {stuck && <StuckBox a={a} onAsk={onAsk} onDraft={onDraft} chatBusy={chatBusy} onClose={() => setStuck(false)} />}
+          {stuck && <StuckBox a={a} onAsk={onAsk} onDraft={onDraft} onPractice={onPractice} chatBusy={chatBusy} onClose={() => setStuck(false)} />}
           {checklist.length > 0 && (
             <div><strong className="small">Checklist ({checklist.filter((c) => c.done).length}/{checklist.length})</strong>
               <ul className="steps">{checklist.map((c, i) => <li key={i}><label className="check small"><input type="checkbox" checked={c.done} onChange={() => toggle('checklist', i)} />{c.text}</label></li>)}</ul>
