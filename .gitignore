@@ -3,3 +3,4 @@ dist
 .env
 dist-standalone
 .data
+.env.local

@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react'
-import { adminCheck, adminCsv, adminDecide, adminPayments } from './server.js'
+import { adminCheck, adminCsv, adminDecide, adminPayments, adminSignups } from './server.js'
 
 const KEY = 'studymate.adminKey'
 const when = (ms) => new Date(ms).toLocaleString(undefined, { dateStyle: 'medium', timeStyle: 'short' })
@@ -13,6 +13,8 @@ export default function AdminPage() {
   const [typed, setTyped] = useState('')
   const [server, setServer] = useState(null)
   const [list, setList] = useState([])
+  const [signups, setSignups] = useState(null)
+  const [showUsers, setShowUsers] = useState(false)
   const [filter, setFilter] = useState('pending')
   const [notes, setNotes] = useState({})
   const [open, setOpen] = useState(null)
@@ -22,8 +24,8 @@ export default function AdminPage() {
   async function load(k = key) {
     setBusy('load'); setMessage('')
     try {
-      const [s, p] = await Promise.all([adminCheck(k), adminPayments(k)])
-      setServer(s); setList(p.payments); setKey(k)
+      const [s, p, u] = await Promise.all([adminCheck(k), adminPayments(k), adminSignups(k).catch(() => null)])
+      setServer(s); setList(p.payments); setSignups(u); setKey(k)
       try { sessionStorage.setItem(KEY, k) } catch { /* fine */ }
     } catch (e) {
       setMessage(e.message)
@@ -77,7 +79,31 @@ export default function AdminPage() {
         </span>
       </div>
       {server && !server.permanent && (
-        <p className="banner warn-banner">⚠️ Payments are kept in the server's memory only, so they are lost when the free Render server restarts or sleeps. Add a DATABASE_URL (a free PostgreSQL database, for example from Neon) to the server's settings to keep them.</p>
+        <p className="banner warn-banner">⚠️ Payments and new-user counts are kept in the server's memory only, so they are lost when the free Render server restarts or sleeps. Add a DATABASE_URL (a free PostgreSQL database, for example from Neon) to the server's settings to keep them.</p>
+      )}
+      {signups && (
+        <section className="admin-users" aria-label="New users">
+          <h3>New users</h3>
+          <div className="admin-stats">
+            {[['Last 24 hours', signups.last24h], ['Last 7 days', signups.last7d], ['Last 30 days', signups.last30d], ['All time', signups.total]].map(([label, n]) => (
+              <div key={label} className="stat"><strong>{n}</strong><span>{label}</span></div>
+            ))}
+          </div>
+          <p className="hint small">
+            {signups.email ? 'You get an email for each new account.' : 'Email alerts are off: add RESEND_API_KEY, MAIL_FROM and ADMIN_EMAILS to the server\'s settings on Render.'}
+            {' '}Counted from when sign-up reporting was added; one person who signs up on two devices counts twice.
+          </p>
+          {signups.recent.length > 0 && (
+            <>
+              <button type="button" className="link" onClick={() => setShowUsers(!showUsers)}>{showUsers ? 'Hide latest sign-ups' : `Show latest sign-ups (${signups.recent.length})`}</button>
+              {showUsers && (
+                <ul className="admin-signups">
+                  {signups.recent.map((s) => <li key={s.id}><strong>{s.username}</strong>{s.portal ? ` · ${s.portal}` : ''} <span className="hint small">{when(s.created)}</span></li>)}
+                </ul>
+              )}
+            </>
+          )}
+        </section>
       )}
       <div className="plan-tabs" role="tablist">
         {[['pending', 'Pending'], ['approved', 'Approved'], ['rejected', 'Rejected'], ['all', 'All']].map(([id, label]) => (

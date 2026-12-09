@@ -1,7 +1,8 @@
 import { useEffect, useState } from 'react'
 import { currentUser, logOut } from './auth.js'
 import { wakeTutor } from './api.js'
-import { getPortal } from './server.js'
+import { getPortal, reportSignup } from './server.js'
+import { flushSignups } from './signupReport.js'
 import { applyPortal, chosenSlug, forgetPortal, rememberPortal, savedPortal } from './portal.js'
 import Workspace from './Workspace.jsx'
 import SignIn from './SignIn.jsx'
@@ -14,6 +15,7 @@ export default function App() {
   // The hosted tutor starts waking while people log in, and is kept awake while Learnova is open and in view.
   useEffect(() => {
     wakeTutor()
+    flushSignups(reportSignup).catch(() => {}) // a new-account report that could not be sent before
     const timer = setInterval(() => { if (!document.hidden) wakeTutor() }, 10 * 60000)
     return () => clearInterval(timer)
   }, [])

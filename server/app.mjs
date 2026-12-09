@@ -7,8 +7,9 @@
 //   AUTH_SECRET               a long random value that signs Pro passes (made from GEMINI_API_KEY if not set)
 //   DATABASE_URL              PostgreSQL (e.g. Neon), so payments and portals are kept permanently
 //   ZELLE_ID, PRO_PRICE_USD, PRO_DAYS                the Zelle recipient and the Applettek Pro plan (847-722-4913, 15, 120)
-//   RESEND_API_KEY, MAIL_FROM, ADMIN_EMAILS          optional: email the admins about new payments, and students about decisions
+//   RESEND_API_KEY, MAIL_FROM, ADMIN_EMAILS          optional: email the admins about new payments and new sign-ups, and students about decisions
 import { createPayments, defaultPlan } from './payments.mjs'
+import { createSignups } from './signups.mjs'
 import { createPortals } from './portals.mjs'
 import { createStore } from './store.mjs'
 import { createMailer } from './mail.mjs'
@@ -32,6 +33,7 @@ export async function createApp(env = process.env, overrides = {}) {
 
   const payments = createPayments({ store, mailer, secret, adminKey, adminEmails: emailList(env.ADMIN_EMAILS), zelleId: env.ZELLE_ID || '847-722-4913', plan: defaultPlan(env), appUrl, now })
   const portals = createPortals({ store, secret, isAdmin, now })
+  const signups = createSignups({ store, mailer, requireAdmin: payments.requireAdmin, adminEmails: emailList(env.ADMIN_EMAILS), appUrl, log, now })
   const tutor = createTutor({
     apiKey: env.GEMINI_API_KEY?.trim(), model: env.GEMINI_MODEL || undefined, backupModel: env.GEMINI_BACKUP_MODEL || undefined, baseUrl: env.GEMINI_BASE_URL || undefined,
     perMinute: Number(env.PER_MINUTE) || undefined, perDay: Number(env.PER_DAY) || undefined, ...freePlan(env),
@@ -40,7 +42,7 @@ export async function createApp(env = process.env, overrides = {}) {
     accountOf: async (req, body) => { const pro = payments.passes.check(body?.pro); return pro && { email: `pro-${pro.id}`, premium: true } },
     ...overrides.tutor,
   })
-  const routes = { ...payments.routes, ...portals.routes }
+  const routes = { ...payments.routes, ...portals.routes, ...signups.routes }
 
   async function handle(req, res) {
     const url = new URL(req.url, 'http://studymate.local'), path = url.pathname
@@ -69,5 +71,5 @@ export async function createApp(env = process.env, overrides = {}) {
       json(e.status ?? 500, { error: e instanceof ApiError ? e.message : 'Something went wrong. Please try again.', ...(e instanceof ApiError ? e.extra : {}) })
     }
   }
-  return Object.assign(handle, { store, mailer, payments, portals })
+  return Object.assign(handle, { store, mailer, payments, portals, signups })
 }

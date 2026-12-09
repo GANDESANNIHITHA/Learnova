@@ -1,5 +1,7 @@
 import { useState } from 'react'
 import { logIn, signUp } from './auth.js'
+import { reportSignup } from './server.js'
+import { flushSignups, queueSignup } from './signupReport.js'
 import logo from './assets/applettek-logo.png'
 import StudyBuddy from './StudyBuddy.jsx'
 
@@ -16,8 +18,11 @@ export default function SignIn({ onDone, portal }) {
   async function submit(e) {
     e.preventDefault()
     setBusy(true); setError('')
-    try { onDone(await (creating ? signUp : logIn)(username, password, remember)) }
-    catch (err) { setError(err.message); setBusy(false) }
+    let name
+    try { name = await (creating ? signUp : logIn)(username, password, remember) }
+    catch (err) { setError(err.message); setBusy(false); return }
+    if (creating) { queueSignup(name, portal?.slug); flushSignups(reportSignup) } // counts the new user for the admin; never blocks sign-up
+    onDone(name)
   }
 
   return (
