@@ -27,7 +27,7 @@ function StuckBox({ a, onAsk, onDraft, onPractice, chatBusy, onClose }) {
   )
 }
 
-export default function TodayView({ data, update, setPrefs, level, classes, onAsk, onDraft, onPractice, onOpenWeek, chatBusy, user, onStudied }) {
+export default function TodayView({ data, update, setPrefs, level, classes, onAsk, onDraft, onPractice, onOpenWeek, chatBusy, user, onStudied, tutor }) {
   const [stuck, setStuck] = useState(null)
   const today = dateKey()
   const assignments = data.assignments ?? []
@@ -86,7 +86,7 @@ export default function TodayView({ data, update, setPrefs, level, classes, onAs
         </div>
       )}
 
-      <StartHere today={today} classes={classes} assignments={assignments} minutes={minutes} user={user} onAdd={add} onAsk={onAsk} onPractice={onPractice} chatBusy={chatBusy} />
+      <StartHere today={today} classes={classes} assignments={assignments} minutes={minutes} user={user} onAdd={add} onAsk={onAsk} onPractice={onPractice} chatBusy={chatBusy} tutor={tutor} />
 
       <section className="box tonight" aria-label="Tonight's plan">
         <div className="tonight-head">

@@ -136,22 +136,23 @@ export default function Workspace({ user, portal, onUsePortal, onLeavePortal, on
   }
 
   // `attachments`: photos and files from the question box. Only small pictures and names are kept with the chat.
-  async function send(text, { isRetry = false, attachments = [] } = {}) {
+  // `id`: the chat (the Chat screen's by default; Start here has its own). `prompt`: what the tutor gets, when it
+  // differs from the student's words shown in the chat. `label`: the level label, which can name a Start here chat.
+  async function send(text, { isRetry = false, attachments = [], id = currentId, prompt, label = tutorLabel } = {}) {
     const clean = text.trim()
-    const id = currentId
     if ((!clean && !attachments.length) || pending[id]) return
     setErrors((e) => ({ ...e, [id]: null }))
     setPending((p) => ({ ...p, [id]: true }))
-    setDraft((d) => draftAfter(d, clean))
+    if (id === currentId) setDraft((d) => draftAfter(d, clean))
     const files = attachments.map(({ name, type, size, thumb }) => ({ name, type, size, thumb }))
     if (!isRetry) addMessage(id, { role: 'user', text: clean, ...(files.length ? { files } : {}) })
     try {
-      const reply = await sendMessage(id, outgoing(clean, tutorLabel), { attachments, pro: activePass(pro), onWait: () => setWaking((w) => ({ ...w, [id]: true })) })
+      const reply = await sendMessage(id, outgoing(prompt ?? clean, label), { attachments, pro: activePass(pro), onWait: () => setWaking((w) => ({ ...w, [id]: true })) })
       addMessage(id, { role: 'tutor', text: reply })
       setData((d) => ({ ...d, log: logActivity(d.log, dateKey(), 'questions') })) // for today's challenges
       if (!isOutOfSyllabus(reply)) studiedToday() // asking the tutor about the syllabus counts as a study day
     } catch (e) {
-      setErrors((all) => ({ ...all, [id]: { message: e.message, text: clean, attachments, limited: !!e.limited } }))
+      setErrors((all) => ({ ...all, [id]: { message: e.message, text: clean, attachments, prompt, label, limited: !!e.limited } }))
     } finally {
       setPending((p) => ({ ...p, [id]: false }))
       setWaking((w) => ({ ...w, [id]: false }))
@@ -195,6 +196,18 @@ export default function Workspace({ user, portal, onUsePortal, onLeavePortal, on
       if (!isOutOfSyllabus(reply)) studiedToday()
       return reply
     } finally { setUsage(freeUsage()) }
+  }
+  // The tutor for the chats inside Start here (Today screen): each of its three cards keeps its own conversation.
+  const startTutor = {
+    chats: data.chats, pending, waking, errors, user,
+    blocked: freeUsedUp(usage) && !isPro,
+    threads: data.startChats ?? {},
+    setThread: (kind, id) => setData((d) => ({ ...d, startChats: { ...d.startChats, [kind]: id } })),
+    send: (id, text, opts) => send(text, { ...opts, id }),
+    retry: (id) => { const e = errors[id]; if (e) send(e.text, { isRetry: true, id, attachments: e.attachments, prompt: e.prompt, label: e.label }) },
+    openInChat: (id) => { setCurrentId(id); setTab('chat') },
+    onPro: () => setTab('pro'),
+    label: tutorLabel,
   }
   const addAssignment = (a) => setData((d) => ({ ...d, assignments: [...(d.assignments ?? []), { id: newSessionId(), created: dateKey(), done: false, ...a }] }))
 
@@ -310,7 +323,7 @@ export default function Workspace({ user, portal, onUsePortal, onLeavePortal, on
         </div>}
         {tab === 'today' && <>
         <StudyReminder data={data} today={dateKey()} prefs={data.prefs} setPrefs={setPrefs} onPlan={() => setTab('plan')} onStudied={studiedToday} />
-        <TodayView data={data} update={update} setPrefs={setPrefs} level={level} classes={classes} onAsk={ask} onDraft={(t) => { setTab('chat'); setDraft(t) }} onPractice={practice} onOpenWeek={() => setTab('week')} chatBusy={busy} user={user} onStudied={studiedToday} />
+        <TodayView data={data} update={update} setPrefs={setPrefs} level={level} classes={classes} onAsk={ask} onDraft={(t) => { setTab('chat'); setDraft(t) }} onPractice={practice} onOpenWeek={() => setTab('week')} chatBusy={busy} user={user} onStudied={studiedToday} tutor={startTutor} />
         </>}
         {tab === 'chat' && <>
         <div className="chat-area">
@@ -330,7 +343,7 @@ export default function Workspace({ user, portal, onUsePortal, onLeavePortal, on
             <div className="error" role="alert">
               <span>{error.message}</span>
               {error.limited ? <button onClick={() => setTab('pro')}>Get Applettek Pro</button>
-                : <button onClick={() => send(error.text, { isRetry: true, attachments: error.attachments })}>Try again</button>}
+                : <button onClick={() => send(error.text, { isRetry: true, attachments: error.attachments, prompt: error.prompt, label: error.label })}>Try again</button>}
             </div>
           )}
           <div ref={bottom} />

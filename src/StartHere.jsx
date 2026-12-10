@@ -2,6 +2,7 @@ import { useState } from 'react'
 import { KINDS, catchUpSchedule, dueLabel, dueText, gapPrompt, parsePasted, teacherMessage } from './plan/assignments.js'
 import { TIPS, TOPICS, WHO, helpMessage, needsSafety, suggestedWho } from './helpMessage.js'
 import { duration } from './plan/dates.js'
+import StartChat, { MicField } from './StartChat.jsx'
 
 const PANELS = [
   ['behind', "I'm behind", 'Where do I start?'],
@@ -10,7 +11,7 @@ const PANELS = [
 ]
 
 // The three situations students can act on straight away.
-export default function StartHere({ today, classes, assignments, minutes, user, onAdd, onAsk, onPractice, chatBusy }) {
+export default function StartHere({ today, classes, assignments, minutes, user, onAdd, onPractice, tutor }) {
   const [open, setOpen] = useState(null)
   return (
     <section className="box start-here" aria-label="Start here">
@@ -22,9 +23,9 @@ export default function StartHere({ today, classes, assignments, minutes, user, 
           </button>
         ))}
       </div>
-      {open === 'behind' && <Behind today={today} classes={classes} assignments={assignments} minutes={minutes} user={user} onAdd={onAdd} onPractice={onPractice} />}
-      {open === 'understand' && <Understand classes={classes} onAsk={onAsk} chatBusy={chatBusy} />}
-      {open === 'help' && <Help classes={classes} user={user} onPractice={onPractice} />}
+      {open === 'behind' && <Behind today={today} classes={classes} assignments={assignments} minutes={minutes} user={user} onAdd={onAdd} onPractice={onPractice} tutor={tutor} />}
+      {open === 'understand' && <Understand classes={classes} tutor={tutor} />}
+      {open === 'help' && <Help classes={classes} user={user} onPractice={onPractice} tutor={tutor} />}
     </section>
   )
 }
@@ -40,7 +41,7 @@ function CopyBox({ text, label }) {
 }
 
 // "I'm behind. Where do I start?": late and missed work, the time the student has each day, and a plan that fits.
-function Behind({ today, classes, assignments, minutes, user, onAdd, onPractice }) {
+function Behind({ today, classes, assignments, minutes, user, onAdd, onPractice, tutor }) {
   const overdue = assignments.filter((a) => !a.done && a.due < today)
   const [use, setUse] = useState(() => new Set(overdue.map((a) => a.id)))
   const [text, setText] = useState('')
@@ -78,7 +79,7 @@ function Behind({ today, classes, assignments, minutes, user, onAdd, onPractice 
           </fieldset>
         )}
         <label>Anything else you're behind on or missed? One per line
-          <textarea rows="3" value={text} onChange={(e) => setText(e.target.value)} placeholder={'math worksheet 5.3 due Monday\nscience lab report\nEnglish reading chapter 7 due Friday'} />
+          <MicField rows="3" value={text} onChange={setText} placeholder={'math worksheet 5.3 due Monday\nscience lab report\nEnglish reading chapter 7 due Friday'} />
         </label>
         <div className="fields">
           <label>Minutes I can spend each day<input type="number" min="10" max="300" step="5" value={perDay} onChange={(e) => setPerDay(Number(e.target.value) || 0)} /></label>
@@ -120,33 +121,33 @@ function Behind({ today, classes, assignments, minutes, user, onAdd, onPractice 
           </div>
         </div>
       )}
+      {tutor && <StartChat kind="behind" tutor={tutor} title="💬 Talk it through with the tutor"
+        intro="Not sure where to start? Tell the tutor what's going on, or snap a photo of your assignment list. It asks a quick question if it needs to, then helps you pick what to do first."
+        placeholder="e.g. I missed three days and I have a math test Friday…"
+        context={() => ({ late: overdue.filter((a) => use.has(a.id)), minutes: perDay })} />}
     </div>
   )
 }
 
 // "I don't understand this.": the tutor finds the missing step (maybe an earlier skill), gives a hint, then practice.
-function Understand({ classes, onAsk, chatBusy }) {
+function Understand({ classes, tutor }) {
   const [cls, setCls] = useState('')
-  const [topic, setTopic] = useState('')
   return (
-    <form className="start-panel stack" onSubmit={(e) => { e.preventDefault(); if (topic.trim()) onAsk(gapPrompt(topic, cls)) }}>
-      <p className="small">Say what you're stuck on. The tutor asks a quick question or two to find the step you're missing (sometimes it's an earlier skill), gives you a hint, then a problem to try.</p>
+    <div className="start-panel stack">
+      <p className="small">Say what you're stuck on: type it, tap 🎤 to speak, or take a photo of the worksheet. The tutor asks a quick question or two to find the step you're missing (sometimes it's an earlier skill), gives you a hint, then a problem to try.</p>
       <div className="fields">
         <label>Class<select value={cls} onChange={(e) => setCls(e.target.value)}><option value="">Choose…</option>{classes.map((c) => <option key={c}>{c}</option>)}</select></label>
       </div>
-      <label>What don't you understand?
-        <textarea rows="3" value={topic} onChange={(e) => setTopic(e.target.value)} placeholder="e.g. We're solving equations like 3/4 x = 6, but I still get confused by fractions." />
-      </label>
-      <div className="actions">
-        <button className="primary" disabled={!topic.trim() || chatBusy}>Find my missing step</button>
-        <span className="hint small">To show a worksheet, add a photo in Chat.</span>
-      </div>
-    </form>
+      {tutor && <StartChat kind="understand" tutor={tutor} title="💬 Find my missing step"
+        intro="Ask about anything from your classes. You can keep chatting: answer the tutor's questions and try its practice problem."
+        placeholder="e.g. We're solving equations like 3/4 x = 6, but I still get confused by fractions."
+        context={() => ({ cls })} />}
+    </div>
   )
 }
 
 // "I need help. What do I say?": who to ask, a clear message, tips, and practice.
-function Help({ classes, user, onPractice }) {
+function Help({ classes, user, onPractice, tutor }) {
   const [topic, setTopic] = useState('gap')
   const [who, setWho] = useState('teacher')
   const [details, setDetails] = useState('')
@@ -167,7 +168,7 @@ function Help({ classes, user, onPractice }) {
         {(who === 'teacher' || topic === 'gap' || topic === 'access') && <label>Class (optional)<select value={cls} onChange={(e) => setCls(e.target.value)}><option value="">None</option>{classes.map((c) => <option key={c}>{c}</option>)}</select></label>}
       </div>
       <label>In your own words, what's happening?
-        <textarea rows="3" value={details} onChange={(e) => setDetails(e.target.value)} placeholder={TOPICS[topic].example} />
+        <MicField rows="3" value={details} onChange={setDetails} placeholder={TOPICS[topic].example} />
       </label>
       {safety && (
         <div className="banner safety" role="note">
@@ -185,6 +186,10 @@ function Help({ classes, user, onPractice }) {
           </div>
         </>
       )}
+      {tutor && <StartChat kind="help" tutor={tutor} title="💬 Talk to the tutor about it"
+        intro="Not sure who to ask or what to say? Tell the tutor what's happening, in writing or by voice. It helps you choose the right person and the words to use."
+        placeholder="e.g. I don't understand the project and I'm scared to ask my teacher…"
+        context={() => ({ topic: TOPICS[topic].label, cls })} safety={(t) => needsSafety(topic, t)} />}
     </div>
   )
 }

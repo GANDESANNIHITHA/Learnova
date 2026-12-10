@@ -4,6 +4,8 @@ import assert from 'node:assert/strict'
 import { catchUpSchedule, estimate, gapPrompt, teacherMessage } from '../src/plan/assignments.js'
 import { TIPS, TOPICS, WHO, helpMessage, needsSafety, suggestedWho } from '../src/helpMessage.js'
 import { studentContext, syllabusRules } from '../server/syllabus.mjs'
+import { START_CHATS, firstPrompt, startLabel } from '../src/startChats.js'
+import { outgoing } from '../src/chat.js'
 
 const WED = '2026-12-09'
 const work = [
@@ -81,4 +83,32 @@ test('practicing how to tell an adult is coached; danger or self-harm is not', (
   const rules = syllabusRules(studentContext("[Student level: Grade 7, Middle school (6-8); life skills: practice-asking] I'm going to talk to my school counselor about this: people are making fun of me."))
   assert.match(rules, /practicing how to tell an adult about a problem \(such as bullying.*coach them warmly as usual/s)
   assert.match(rules, /in danger, being hurt, or thinking about hurting themselves, don't coach[\s\S]*988/)
+})
+
+test('Start here chats: each card talks with the tutor, and the server coaches instead of refusing', () => {
+  const label = 'Grade 9, High school (9-12); my classes: Band'
+  assert.equal(startLabel(label, 'behind'), `${label}; start here: behind`)
+  assert.equal(startLabel(label, 'understand'), label) // a subject question: the normal syllabus rules
+  assert.deepEqual(Object.keys(START_CHATS), ['behind', 'help'])
+
+  // The first message carries what the app already knows; the student's own words are what the chat shows.
+  assert.equal(firstPrompt('behind', 'I missed three days.', { late: [{ title: 'Lab report', cls: 'Biology', due: '2026-12-07' }], minutes: 45 }),
+    "I'm behind on my schoolwork. I missed three days.\nMy late work: Biology: Lab report (was due 2026-12-07).\nI can study about 45 minutes a day.")
+  assert.equal(firstPrompt('understand', 'fractions', { cls: 'Algebra I' }), gapPrompt('fractions', 'Algebra I'))
+  assert.match(firstPrompt('understand', '', {}), /see the photo or file/) // only a photo was sent
+  assert.equal(firstPrompt('help', "I'm scared to ask my teacher.", { topic: 'Something at school' }), "I need help (something at school). I'm scared to ask my teacher.")
+
+  for (const kind of ['behind', 'help']) {
+    const ctx = studentContext(outgoing('I have so much to do', startLabel(label, kind)))
+    assert.equal(ctx.startChat.id, kind)
+    assert.ok(ctx.subjects.Band, 'own classes still read')
+    const rules = syllabusRules(ctx)
+    assert.match(rules, new RegExp(`"${START_CHATS[kind].title}" on the student's Today screen`))
+    assert.match(rules, /back-and-forth chat/)
+    assert.match(rules, /988/)
+    assert.doesNotMatch(rules, /personal advice/) // not refused as "personal advice"
+  }
+  const plain = studentContext(outgoing('What is a fraction?', label))
+  assert.equal(plain.startChat, null)
+  assert.match(syllabusRules(plain), /Stay inside the syllabus/)
 })

@@ -1,6 +1,7 @@
 // Keeps the tutor inside the student's syllabus. Uses the same curriculum as the app (src/curriculum.js).
 import { CLASS_NAME, GRADES, LEVELS, MAX_OWN_CLASSES, OUT_OF_SYLLABUS, TOPICS, gradeLabel, isOutOfSyllabus } from '../src/curriculum.js'
 import { exercise } from '../src/lifeSkills.js'
+import { startChat } from '../src/startChats.js'
 
 export { OUT_OF_SYLLABUS, isOutOfSyllabus } // the reply text is shared with the app, which shows it as an alert
 export { CLASS_NAME, MAX_OWN_CLASSES } // the student's own class names are checked the same way in the app
@@ -10,11 +11,13 @@ export { CLASS_NAME, MAX_OWN_CLASSES } // the student's own class names are chec
 export function studentContext(message) {
   const m = /^\s*\[Student level: ([^\]]{1,800})\]\s*([\s\S]*)$/.exec(message)
   if (!m) return { label: null, levelId: null, grade: null, young: false, subjects: null, question: message.trim() }
-  const [head, skillPart = ''] = m[1].split(/;\s*life skills:\s*/i)
+  const [head0, skillPart = ''] = m[1].split(/;\s*life skills:\s*/i)
+  const [head, startPart = ''] = head0.split(/;\s*start here:\s*/i)
   const [levelPart, classPart = ''] = head.split(/;\s*my classes:\s*/i)
   const own = classPart.split(/\s*,\s*(?![^()]*\))/).map((c) => c.trim()).filter((c) => CLASS_NAME.test(c)).slice(0, MAX_OWN_CLASSES)
   const context = levelContext(levelPart.trim(), m[2].trim())
   context.lifeSkill = exercise(skillPart.trim()) ?? null // a life-skills practice: coached, not judged against the subjects
+  context.startChat = startChat(startPart.trim()) // "I'm behind" or "I need help" on the Today screen: a coaching chat
   if (own.length) context.subjects = { ...(context.subjects ?? {}), ...Object.fromEntries(own.filter((c) => !context.subjects?.[c]).map((c) => [c, ['(one of the student\'s own classes: help with its schoolwork at this level)']])) }
   return context
 }
@@ -83,6 +86,7 @@ export function outOfSyllabusReply(ctx, kind) {
 export function syllabusRules(ctx) {
   if (ctx.lifeSkill?.mode === 'answer') return answerRules(ctx) + subjectRules(ctx)
   if (ctx.lifeSkill) return lifeSkillRules(ctx)
+  if (ctx.startChat) return startChatRules(ctx)
   return subjectRules(ctx)
 }
 
@@ -109,6 +113,19 @@ For anything out of syllabus, do not answer and give no hints. Reply with exactl
 ${outOfSyllabusReply(ctx)}`
 }
 
+
+// "I'm behind" and "I need help" (src/startChats.js): a short back-and-forth chat that coaches the student.
+export function startChatRules(ctx) {
+  const c = ctx.startChat
+  return `
+This is "${c.title}" on the student's Today screen${ctx.label ? `, for a student in ${ctx.label}` : ''}: ${c.situation}.
+Talk with them like a kind, practical school coach, in a normal back-and-forth chat. Keep each reply short (under ${c.maxWords} words), clear and right for their age.
+${c.coach}
+Photos or files the student adds (a worksheet, a list of assignments, a report card, a message from school) are part of the conversation: use them.
+If the student says they are in danger, being hurt, or thinking about hurting themselves, kindly tell them to talk to a trusted adult such as a parent, teacher or school counselor today, and in the US they can call or text 988 at any time.
+Stay on school, studying and getting help at school. Follow-ups about this conversation are fine. If the student asks for something unrelated, or unsafe or not suitable for this age, reply with exactly this and nothing more:
+${outOfSyllabusReply(ctx)}`
+}
 
 // Life-skills practice (src/lifeSkills.js): the tutor coaches the student's response to one school situation.
 export function lifeSkillRules(ctx) {

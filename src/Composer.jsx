@@ -2,14 +2,16 @@ import { useEffect, useRef, useState } from 'react'
 import { ACCEPT, MAX_FILES, isPhoto, prepareFile, sizeLabel } from './attachments.js'
 import useDictation from './useDictation.js'
 import VoiceRecorder from './VoiceRecorder.jsx'
+import CameraCapture, { canUseCamera } from './CameraCapture.jsx'
 
 // The question box: type, speak (🎤 turns speech into text), or add photos and files, like a common chatbot.
-export default function Composer({ draft, setDraft, onSend, busy, blocked, user }) {
+export default function Composer({ draft, setDraft, onSend, busy, blocked, user, placeholder = 'Ask your tutor, or add a photo of your homework…', label = 'Your question' }) {
   const [files, setFiles] = useState([])
   const [adding, setAdding] = useState(0)
   const [note, setNote] = useState('')
   const [menu, setMenu] = useState(false)
   const [voice, setVoice] = useState(false)
+  const [shooting, setShooting] = useState(false)
   const [dragging, setDragging] = useState(false)
   const pick = useRef(null), camera = useRef(null), plus = useRef(null)
   const before = useRef('') // what was typed before speaking, so spoken words are added after it
@@ -51,6 +53,8 @@ export default function Composer({ draft, setDraft, onSend, busy, blocked, user 
     dictation.toggle()
   }
   function choose(action) { setMenu(false); action() }
+  // The live camera where the browser allows it (laptops too); otherwise the phone's camera app or a photo picker.
+  const takePhoto = () => (canUseCamera() ? setShooting(true) : camera.current.click())
 
   const status = dictation.state === 'starting' ? 'Waiting for the microphone…'
     : listening ? (dictation.live ? 'Listening… your words appear as you speak. Tap 🎤 to stop.' : 'Recording… tap 🎤 to stop and turn it into text.')
@@ -58,6 +62,7 @@ export default function Composer({ draft, setDraft, onSend, busy, blocked, user 
 
   return (
     <>
+      {shooting && <CameraCapture onPhoto={(f) => add([f])} onChoose={() => camera.current.click()} onClose={() => setShooting(false)} />}
       {voice && <VoiceRecorder user={user} onClose={() => setVoice(false)} onText={(t) => setDraft((d) => (d.trim() ? `${d.trim()} ${t}` : t))} />}
       <form className={`composer${dragging ? ' dragging' : ''}${listening ? ' listening' : ''}`} onSubmit={submit}
         onDragOver={(e) => { if ([...e.dataTransfer.types].includes('Files')) { e.preventDefault(); setDragging(true) } }}
@@ -75,8 +80,8 @@ export default function Composer({ draft, setDraft, onSend, busy, blocked, user 
             {adding > 0 && <li className="attachment loading" aria-live="polite">Adding…</li>}
           </ul>
         )}
-        <textarea rows="2" value={draft} onChange={(e) => setDraft(e.target.value)} aria-label="Your question"
-          placeholder={listening ? 'Listening… speak your question' : 'Ask your tutor, or add a photo of your homework…'}
+        <textarea rows="2" value={draft} onChange={(e) => setDraft(e.target.value)} aria-label={label}
+          placeholder={listening ? 'Listening… speak your question' : placeholder}
           onKeyDown={(e) => { if (e.key === 'Enter' && !e.shiftKey && !e.nativeEvent.isComposing) submit(e) }}
           onPaste={(e) => { if (e.clipboardData.files.length) { e.preventDefault(); add(e.clipboardData.files) } }} />
         <div className="composer-bar">
@@ -85,12 +90,13 @@ export default function Composer({ draft, setDraft, onSend, busy, blocked, user 
             {menu && (
               <div className="menu-list up" role="menu">
                 <button type="button" role="menuitem" onClick={() => choose(() => pick.current.click())}>📎 Photos and files</button>
-                <button type="button" role="menuitem" onClick={() => choose(() => camera.current.click())}>📷 Take a photo</button>
+                <button type="button" role="menuitem" onClick={() => choose(takePhoto)}>📷 Take a photo</button>
                 <button type="button" role="menuitem" onClick={() => choose(() => setVoice(true))}>🎙️ Voice notes</button>
               </div>
             )}
           </div>
           <span className="bar-status" role="status">{status}</span>
+          <button type="button" className="icon" aria-label="Take a photo" title="Take a photo with your camera" onClick={takePhoto}>📷</button>
           {dictation.supported && (
             <button type="button" className={`icon mic ${dictation.state}`} aria-pressed={listening} onClick={toggleMic}
               disabled={dictation.state === 'starting' || dictation.state === 'transcribing'}
