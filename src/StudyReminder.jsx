@@ -2,6 +2,7 @@ import { useState } from 'react'
 import { dailyIcs, googleDailyLink } from './plan/calendar.js'
 import { TIME_CHOICES, clock12, duration, timeRange12 } from './plan/dates.js'
 import { studyNudge } from './plan/habits.js'
+import { isHalf } from './plan/engine.js'
 
 export const DEFAULT_DAILY = { on: false, time: '18:00' }
 const canNotify = () => typeof Notification !== 'undefined'
@@ -40,9 +41,9 @@ export default function StudyReminder({ data, today, prefs, setPrefs, onPlan, on
       {nudge.sessions.length > 0 && (
         <ul className="reminder-sessions">
           {nudge.sessions.map((s) => (
-            <li key={s.id} className={s.status}>
+            <li key={s.id} className={isHalf(s) ? 'half' : s.status}>
               <span>{timeRange12(s.time, s.minutes)} · {duration(s.minutes)}</span> <strong>{s.kind} {s.subject}</strong>: {s.topic}
-              {s.status !== 'planned' && <span className="tag">{s.status === 'done' ? 'Done' : s.status === 'half' ? 'Half done' : 'Missed'}</span>}
+              {s.status !== 'planned' && <span className="tag">{s.status === 'done' ? 'Done' : isHalf(s) ? 'Half done' : 'Missed'}</span>}
             </li>
           ))}
         </ul>

@@ -4,7 +4,7 @@ import assert from 'node:assert/strict'
 import { createServer } from 'vite'
 import { createElement } from 'react'
 import { renderToStaticMarkup } from 'react-dom/server'
-import { BADGES, bestStreak, dailyChallenges, dashboard, logActivity, markVisit, minutesOn, newBadges, streakCalendar, streakMessage } from '../src/plan/dashboard.js'
+import { BADGES, assignmentOverview, bestStreak, dailyChallenges, dashboard, logActivity, markVisit, minutesOn, newBadges, streakCalendar, streakMessage } from '../src/plan/dashboard.js'
 import { themeFor } from '../src/themes.js'
 
 let vite, Dashboard
@@ -86,4 +86,45 @@ test('each student sees their own dashboard: welcome, streak, challenges, calend
   assert.match(fresh, /Welcome to your dashboard, leo! 🎉/)
   assert.match(fresh, /Study today to start your first streak!/)
   assert.match(fresh, /💬 Ask the tutor/)
+})
+
+test('Applettek Students: assignments due soon and progress for each study plan', () => {
+  const data = {
+    assignments: [
+      { id: 'late', title: 'Reading log', kind: 'reading', due: '2026-12-03', done: false },
+      { id: 'tmr', title: 'Math homework', cls: 'Math', kind: 'homework', due: '2026-12-06', done: false },
+      { id: 'test', title: 'Science test', kind: 'test', due: '2026-12-10', done: false },
+      { id: 'far', title: 'History project', kind: 'project', due: '2026-12-30', done: false },
+      { id: 'done', title: 'Spelling', kind: 'homework', due: '2026-12-04', done: true, doneAt: '2026-12-04' },
+      { id: 'old', title: 'Old essay', kind: 'essay', due: '2026-11-01', done: true, doneAt: '2026-11-01' },
+    ],
+    plans: {
+      bio: { id: 'bio', subject: 'Biology', exam: '2026-12-20', sessions: [{ date: '2026-12-01', minutes: 60, status: 'done' }, { date: '2026-12-02', minutes: 60, status: 'partial' }, { date: '2026-12-08', minutes: 120, status: 'planned' }] },
+      art: { id: 'art', subject: 'Art', exam: '2026-12-01', sessions: [{ date: '2026-11-28', minutes: 30, status: 'done' }] },
+      empty: { id: 'empty', subject: 'Music', exam: '2026-12-25', sessions: [] },
+    },
+  }
+  const o = assignmentOverview(data, TODAY)
+  assert.deepEqual(o.upcoming.map((a) => a.id), ['late', 'tmr', 'test']) // soonest first, only the next 7 days
+  assert.deepEqual([o.overdue, o.dueWeek, o.doneWeek, o.more], [1, 3, 1, 0])
+  assert.deepEqual(o.plans.map((p) => [p.subject, p.pct, p.over]), [['Biology', 38, false], ['Art', 100, true]]) // upcoming exams first
+  assert.equal(assignmentOverview({}, TODAY).upcoming.length, 0)
+
+  const html = render(data)
+  assert.match(html, /🎓 Applettek Students/)
+  assert.match(html, /Plan assignments and track study progress\./)
+  assert.match(html, /Math homework<small> · Math<\/small>/)
+  assert.match(html, /aria-label="Biology plan progress" aria-valuenow="38"/)
+  assert.match(html, /38% done · 1h 30m of 4h/)
+  assert.match(render({ joined: TODAY }), /No study plans yet/)
+})
+
+test('a session marked Half in the planner (saved as "partial") counts for streaks, study time and tasks', async () => {
+  const { studyDates } = await import('../src/plan/habits.js')
+  const { tasksOn } = await import('../src/plan/dashboard.js')
+  const data = { plans: { p: { subject: 'Math', sessions: [{ id: 's', date: TODAY, minutes: 40, status: 'partial' }] } } }
+  assert.equal(minutesOn(data, TODAY), 20)
+  assert.equal(tasksOn(data, TODAY), 1)
+  assert.ok(studyDates(data).has(TODAY))
+  assert.equal(dashboard(data, TODAY).stats.streak, 1)
 })

@@ -306,7 +306,7 @@ export default function Workspace({ user, portal, onUsePortal, onLeavePortal, on
         {tab === 'plan' && <Planner key={focus?.at ?? 'plans'} focus={focus?.id} level={level} data={data} update={update} onAsk={ask} chatBusy={busy} />}
         {tab === 'dashboard' && <div className="dash-scroll">
           <StudyReminder data={data} today={dateKey()} prefs={data.prefs} setPrefs={setPrefs} onPlan={() => setTab('plan')} onStudied={studiedToday} />
-          <Dashboard data={data} user={user} level={level} theme={theme} today={dateKey()} onGo={setTab} />
+          <Dashboard data={data} user={user} level={level} theme={theme} today={dateKey()} onGo={setTab} update={update} classes={classes} />
         </div>}
         {tab === 'today' && <>
         <StudyReminder data={data} today={dateKey()} prefs={data.prefs} setPrefs={setPrefs} onPlan={() => setTab('plan')} onStudied={studiedToday} />

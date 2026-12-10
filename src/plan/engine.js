@@ -185,7 +185,9 @@ export function createPlan({ id, subject, level, exam, start, days, topics, scor
   }
 }
 
-export const credit = (s) => (s.status === 'done' ? s.minutes : s.status === 'partial' ? s.minutes / 2 : 0)
+// A session marked Half in the planner is saved as 'partial'; older data may say 'half'.
+export const isHalf = (s) => s.status === 'partial' || s.status === 'half'
+export const credit = (s) => (s.status === 'done' ? s.minutes : isHalf(s) ? s.minutes / 2 : 0)
 const lostMinutes = (s) => s.minutes - credit(s)
 // True when study was missed and the plan hasn't been adjusted for it, or a marked session changed afterwards.
 export const needsReschedule = (plan, today) => !!plan.dirty || plan.sessions.some((s) =>

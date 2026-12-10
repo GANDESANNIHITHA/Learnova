@@ -2,6 +2,7 @@
 // Pure functions: no network, no storage.
 import { addDays } from './dates.js'
 import { KINDS } from './calendar.js'
+import { isHalf } from './engine.js'
 
 const daysBetween = (a, b) => Math.round((Date.parse(`${b}T00:00:00Z`) - Date.parse(`${a}T00:00:00Z`)) / 86400000)
 
@@ -9,7 +10,7 @@ const daysBetween = (a, b) => Math.round((Date.parse(`${b}T00:00:00Z`) - Date.pa
 export function studyDates(data) {
   const dates = new Set()
   for (const [date, entry] of Object.entries(data.hours ?? {})) if (entry?.hours > 0) dates.add(date)
-  for (const plan of Object.values(data.plans ?? {})) for (const s of plan.sessions ?? []) if (s.status === 'done' || s.status === 'half') dates.add(s.date)
+  for (const plan of Object.values(data.plans ?? {})) for (const s of plan.sessions ?? []) if (s.status === 'done' || isHalf(s)) dates.add(s.date)
   for (const date of data.active ?? []) dates.add(date)
   return dates
 }

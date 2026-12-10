@@ -4,6 +4,7 @@ import { addDays, weekday } from './dates.js'
 import { streak, studyDates } from './habits.js'
 import { achievements } from './week.js'
 import { CARDS, canDo } from '../lifeSkills.js'
+import { isHalf, progress } from './engine.js'
 
 const KEEP_DAYS = 120
 const trim = (log, today) => Object.fromEntries(Object.entries(log).filter(([d]) => d > addDays(today, -KEEP_DAYS)))
@@ -21,14 +22,14 @@ export function minutesOn(data, date) {
   let min = Math.round((data.hours?.[date]?.hours ?? 0) * 60)
   for (const p of Object.values(data.plans ?? {})) for (const s of p.sessions ?? []) {
     if (s.date === date && s.status === 'done') min += s.minutes ?? 0
-    if (s.date === date && s.status === 'half') min += Math.round((s.minutes ?? 0) / 2)
+    if (s.date === date && isHalf(s)) min += Math.round((s.minutes ?? 0) / 2)
   }
   return min
 }
 // Tasks finished on a day: plan sessions, homework and tonight's plan items.
 export function tasksOn(data, date) {
   let n = 0
-  for (const p of Object.values(data.plans ?? {})) n += (p.sessions ?? []).filter((s) => s.date === date && (s.status === 'done' || s.status === 'half')).length
+  for (const p of Object.values(data.plans ?? {})) n += (p.sessions ?? []).filter((s) => s.date === date && (s.status === 'done' || isHalf(s))).length
   n += (data.assignments ?? []).filter((a) => a.done && a.doneAt === date).length
   if (data.tonight?.date === date) n += data.tonight.done?.length ?? 0
   return n
@@ -129,4 +130,24 @@ export function streakMessage({ streak: n, studiedToday, best }) {
   if (!studiedToday) return `Study today to keep your ${n}-day streak alive! 🔥`
   if (n >= best && n > 1) return `${n} days in a row: your best streak ever! 🎉`
   return n === 1 ? 'Day 1 done. Come back tomorrow to make it 2!' : `${n} days in a row. Keep it going!`
+}
+
+// "Applettek Students" on the dashboard: what's due soon, and how far each study plan has got.
+export function assignmentOverview(data = {}, today, max = 5) {
+  const list = data.assignments ?? []
+  const open = list.filter((a) => !a.done && a.due)
+  const weekAgo = addDays(today, -6)
+  const upcoming = open.filter((a) => a.due <= addDays(today, 7)).sort((a, b) => a.due.localeCompare(b.due))
+  const plans = Object.values(data.plans ?? {}).filter((p) => (p.sessions ?? []).length).map((p) => {
+    const { total, done, pct } = progress(p)
+    return { id: p.id, subject: p.subject, exam: p.exam ?? '', total, done, pct, over: !!p.exam && today >= p.exam }
+  }).sort((a, b) => Number(a.over) - Number(b.over) || a.exam.localeCompare(b.exam))
+  return {
+    upcoming: upcoming.slice(0, max),
+    more: Math.max(0, upcoming.length - max),
+    overdue: open.filter((a) => a.due < today).length,
+    dueWeek: upcoming.length,
+    doneWeek: list.filter((a) => a.done && a.doneAt && a.doneAt >= weekAgo && a.doneAt <= today).length,
+    plans,
+  }
 }

@@ -1,5 +1,6 @@
 import { useState } from 'react'
-import { dashboard, streakMessage } from './plan/dashboard.js'
+import { assignmentOverview, dashboard, streakMessage } from './plan/dashboard.js'
+import { KINDS, dueLabel, dueGroup, parseLine } from './plan/assignments.js'
 import { dailyQuote } from './plan/motivation.js'
 import { duration, toDate } from './plan/dates.js'
 import { ThemeFigure } from './ThemeArt.jsx'
@@ -8,7 +9,7 @@ const day = (key, opts = { month: 'short', day: 'numeric' }) => toDate(key).toLo
 
 // Each student's own dashboard: their daily streak, today's challenges, badges and study stats.
 // It is made the first time they log in and fills up as they study.
-export default function Dashboard({ data, user, level, theme, today, onGo }) {
+export default function Dashboard({ data, user, level, theme, today, onGo, update, classes = [] }) {
   const d = dashboard(data, today)
   const { stats } = d
   const firstDay = d.joined === today && stats.studyDays <= 1
@@ -49,6 +50,8 @@ export default function Dashboard({ data, user, level, theme, today, onGo }) {
           <div key={label} className="dash-stat"><span aria-hidden="true">{icon}</span><strong>{value}</strong><small>{label}</small></div>
         ))}
       </div>
+
+      <StudentsPanel data={data} today={today} classes={classes} update={update} onGo={onGo} />
 
       <div className="dash-grid">
         <section className="box dash-today" aria-label="Today's challenges">
@@ -103,5 +106,72 @@ export default function Dashboard({ data, user, level, theme, today, onGo }) {
         </ul>
       </section>
     </div>
+  )
+}
+
+// Applettek Students: plan assignments and track study progress, without leaving the dashboard.
+function StudentsPanel({ data, today, classes, update, onGo }) {
+  const o = assignmentOverview(data, today)
+  const [text, setText] = useState('')
+  const [note, setNote] = useState('')
+  const add = (e) => {
+    e.preventDefault()
+    if (!text.trim()) return
+    const a = parseLine(text, today, classes)
+    if (!a.due) { setNote('Add when it is due, e.g. "science test Friday".'); return }
+    update((d) => ({ assignments: [...(d.assignments ?? []), { id: `a${Date.now().toString(36)}`, created: today, done: false, ...a }] }))
+    setText(''); setNote(`Added: ${a.title}, due ${dueLabel(a.due, today).toLowerCase()}.`)
+  }
+  const finish = (id) => update((d) => ({ assignments: d.assignments.map((x) => (x.id === id ? { ...x, done: true, doneAt: today } : x)) }))
+
+  return (
+    <section className="box dash-students" aria-label="Applettek Students">
+      <h3>🎓 Applettek Students</h3>
+      <p className="small dash-students-sub">Plan assignments and track study progress.</p>
+      <div className="dash-students-grid">
+        <div>
+          <h4>📝 My assignments</h4>
+          <div className="dash-chips">
+            <span className={o.overdue ? 'dash-chip warn' : 'dash-chip'}><strong>{o.overdue}</strong> overdue</span>
+            <span className="dash-chip"><strong>{o.dueWeek}</strong> due in 7 days</span>
+            <span className="dash-chip ok"><strong>{o.doneWeek}</strong> done this week</span>
+          </div>
+          {o.upcoming.length
+            ? <ul className="dash-assign">
+              {o.upcoming.map((a) => (
+                <li key={a.id} className={dueGroup(a.due, today)}>
+                  {update && <input type="checkbox" aria-label={`Mark ${a.title} done`} onChange={() => finish(a.id)} />}
+                  <span className="dash-assign-title">{a.title}{a.cls ? <small> · {a.cls}</small> : null}</span>
+                  <span className="tag">{KINDS[a.kind] ?? 'Homework'}</span>
+                  <small className="dash-due">{dueLabel(a.due, today)}</small>
+                </li>
+              ))}
+              {o.more > 0 && <li className="small dash-more">+{o.more} more this week</li>}
+            </ul>
+            : <p className="hint small">Nothing due in the next 7 days. Add an assignment below.</p>}
+          {update && <form className="dash-add" onSubmit={add}>
+            <input value={text} onChange={(e) => { setText(e.target.value); setNote('') }} placeholder="e.g. math homework due tomorrow" aria-label="Add an assignment" maxLength={120} />
+            <button type="submit" disabled={!text.trim()}>Add</button>
+          </form>}
+          {note && <p className="small dash-note" role="status">{note}</p>}
+          <button type="button" className="link" onClick={() => onGo('today')}>All assignments and tonight's plan →</button>
+        </div>
+        <div>
+          <h4>📈 Study progress</h4>
+          {o.plans.length
+            ? <ul className="dash-progress">
+              {o.plans.map((p) => (
+                <li key={p.id}>
+                  <span className="dash-progress-head"><strong>{p.subject}</strong>{p.exam && <small>{p.over ? 'Exam passed' : `Exam ${dueLabel(p.exam, today)}`}</small>}</span>
+                  <span className="dash-bar" role="progressbar" aria-label={`${p.subject} plan progress`} aria-valuenow={p.pct} aria-valuemin={0} aria-valuemax={100}><span style={{ width: `${p.pct}%` }} /></span>
+                  <small>{p.pct}% done · {duration(p.done)} of {duration(p.total)}</small>
+                </li>
+              ))}
+            </ul>
+            : <p className="hint small">No study plans yet. Make one for your next test.</p>}
+          <button type="button" className="link" onClick={() => onGo('plan')}>{o.plans.length ? 'Open the study planner →' : 'Make a study plan →'}</button>
+        </div>
+      </div>
+    </section>
   )
 }
