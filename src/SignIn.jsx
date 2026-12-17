@@ -1,7 +1,7 @@
 import { useState } from 'react'
 import { logIn, signUp } from './auth.js'
 import { reportSignup } from './server.js'
-import { flushSignups, queueSignup } from './signupReport.js'
+import { flushSignups, queueLogin, queueSignup } from './signupReport.js'
 import logo from './assets/applettek-logo.png'
 import StudyBuddy from './StudyBuddy.jsx'
 
@@ -21,7 +21,9 @@ export default function SignIn({ onDone, portal }) {
     let name
     try { name = await (creating ? signUp : logIn)(username, password, remember) }
     catch (err) { setError(err.message); setBusy(false); return }
-    if (creating) { queueSignup(name, portal?.slug); flushSignups(reportSignup) } // counts the new user for the admin; never blocks sign-up
+    // For the admin's new-user count and student-activity CSV; never blocks signing in.
+    if (creating) queueSignup(name, portal?.slug); else queueLogin(name, portal?.slug)
+    flushSignups(reportSignup)
     onDone(name)
   }
 
@@ -68,7 +70,7 @@ export default function SignIn({ onDone, portal }) {
             {creating ? 'Log in' : 'Create an account'}
           </button>
         </p>
-        <p className="hint small">Accounts are saved only in this browser. Don't reuse an important password.</p>
+        <p className="hint small">Accounts are saved only in this browser. Don't reuse an important password. Your username, when you sign up and log in, and the questions you ask the tutor are shared with Learnova's admin; your password never leaves this browser.</p>
       </form>
     </div>
   )

@@ -48,8 +48,10 @@ export const adminPayments = (key) => call('GET', '/admin/payments', { adminKey:
 export const adminDecide = (key, id, approve, note) => call('POST', '/admin/payments/decide', { adminKey: key, body: { id, approve, note } })
 export const adminCsv = (key) => call('GET', '/admin/payments.csv', { adminKey: key, raw: true })
 export const adminSignups = (key) => call('GET', '/admin/signups', { adminKey: key })
+export const adminActivityCsv = (key) => call('GET', '/admin/activity.csv', { adminKey: key, raw: true })
 
-export const reportSignup = (report) => call('POST', '/signups/new', { body: report })
+// A new account or a log-in, from signupReport.js. Older saved reports have no kind: they are sign-ups.
+export const reportSignup = ({ kind, ...report }) => call('POST', kind === 'login' ? '/activity/login' : '/signups/new', { body: report })
 
 export const getPortal = (slug) => call('GET', `/portals/get?slug=${encodeURIComponent(slug)}`, { timeout: 60000 })
 export const createPortal = (portal) => call('POST', '/portals/create', { body: portal })

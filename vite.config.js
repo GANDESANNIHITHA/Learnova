@@ -16,7 +16,8 @@ function localServer(env) {
       if (!local) return
       const app = await createApp({ APP_URL: 'http://localhost:5173/', ...env }, {
         allowOrigin: (o) => /^http:\/\/(localhost|127\.0\.0\.1)(:\d+)?$/.test(o),
-        devCodes: true, dataFile: '.data/studymate.json', log: { info: (m) => server.config.logger.info(m), warn: (m) => server.config.logger.warn(m), error: (...m) => server.config.logger.error(m.join(' ')) },
+        // STUDYMATE_DATA_FILE: the tests use a temporary file instead.
+        devCodes: true, dataFile: env.STUDYMATE_DATA_FILE || '.data/studymate.json', log: { info: (m) => server.config.logger.info(m), warn: (m) => server.config.logger.warn(m), error: (...m) => server.config.logger.error(m.join(' ')) },
       })
       server.middlewares.use('/api', app)
       if (key) server.config.logger.info('  Learnova server: running locally at /api (tutor, payments, portals)')

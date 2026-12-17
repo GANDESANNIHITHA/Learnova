@@ -154,8 +154,9 @@ async function devServer(key, work) {
   })
   await new Promise((r) => gemini.listen(0, '127.0.0.1', r))
   const saved = { ...process.env }
-  Object.assign(process.env, { GEMINI_API_KEY: key, GEMINI_BASE_URL: `http://127.0.0.1:${gemini.address().port}` })
   const cacheDir = mkdtempSync(join(tmpdir(), 'studymate-test-'))
+  // A temporary data file, so test questions don't land in the developer's .data/studymate.json.
+  Object.assign(process.env, { GEMINI_API_KEY: key, GEMINI_BASE_URL: `http://127.0.0.1:${gemini.address().port}`, STUDYMATE_DATA_FILE: join(cacheDir, 'data.json') })
   const { createLogger } = await import('vite')
   const said = [], customLogger = { ...createLogger('silent'), info: (m) => said.push(m), warn: (m) => said.push(m) }
   const app = await createServer({ configFile: 'vite.config.js', cacheDir, customLogger, server: { port: 0, host: '127.0.0.1', hmr: false, watch: null, open: false }, optimizeDeps: { noDiscovery: true } })

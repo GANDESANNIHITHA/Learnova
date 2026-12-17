@@ -1,4 +1,5 @@
-// Tells the Learnova server about each new account, so the admin can count new users and get an email.
+// Tells the Learnova server about each new account and log-in, so the admin can count new users, get an email,
+// and download the student-activity CSV.
 // Accounts stay in this browser; only the username, the school portal and a random id are sent, never the password.
 // A report waits here until the server takes it, so one made while the free server is asleep or offline is sent later.
 import { newSessionId, readJson, write } from './storage.js'
@@ -7,9 +8,11 @@ const KEY = 'studymate.signupReports'
 const waiting = () => readJson(KEY, [])
 let sending = null
 
-export function queueSignup(username, portal = '') {
-  write(KEY, JSON.stringify([...waiting(), { id: newSessionId(), username, ...(portal ? { portal } : {}) }].slice(-20)))
+// `kind`: 'signup' (a new account) or 'login'. Log-ins go into the admin's student-activity CSV.
+export function queueSignup(username, portal = '', kind = 'signup') {
+  write(KEY, JSON.stringify([...waiting(), { id: newSessionId(), kind, username, ...(portal ? { portal } : {}) }].slice(-20)))
 }
+export const queueLogin = (username, portal = '') => queueSignup(username, portal, 'login')
 
 // send(report) posts one report; it throws with .status when the server refuses it.
 export function flushSignups(send) {

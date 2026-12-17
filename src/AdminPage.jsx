@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react'
-import { adminCheck, adminCsv, adminDecide, adminPayments, adminSignups } from './server.js'
+import { adminActivityCsv, adminCheck, adminCsv, adminDecide, adminPayments, adminSignups } from './server.js'
 
 const KEY = 'studymate.adminKey'
 const when = (ms) => new Date(ms).toLocaleString(undefined, { dateStyle: 'medium', timeStyle: 'short' })
@@ -45,10 +45,11 @@ export default function AdminPage() {
       setMessage(approve ? `Approved: ${p.senderName} now has Pro until ${new Date(done.planUntil).toLocaleDateString()}.` : `Rejected: ${p.senderName} will see your reason.`)
     } catch (e) { setMessage(e.message) } finally { setBusy('') }
   }
-  async function download() {
+  // Each download is made by the server at that moment, so it always has the latest payments or activity.
+  async function download(get = adminCsv, name = 'learnova-payments.csv') {
     try {
-      const url = URL.createObjectURL(new Blob([await adminCsv(key)], { type: 'text/csv' }))
-      Object.assign(document.createElement('a'), { href: url, download: 'learnova-payments.csv' }).click()
+      const url = URL.createObjectURL(new Blob([await get(key)], { type: 'text/csv' }))
+      Object.assign(document.createElement('a'), { href: url, download: name }).click()
       setTimeout(() => URL.revokeObjectURL(url), 1000)
     } catch (e) { setMessage(e.message) }
   }
@@ -74,7 +75,7 @@ export default function AdminPage() {
         <h2>Admin: payments</h2>
         <span className="actions">
           <button type="button" onClick={() => load()} disabled={busy === 'load'}>{busy === 'load' ? 'Loading…' : 'Refresh'}</button>
-          <button type="button" onClick={download}>Download for the tracking sheet (CSV)</button>
+          <button type="button" onClick={() => download()}>Download for the tracking sheet (CSV)</button>
           <button type="button" className="link" onClick={() => { setKey(''); setList([]); try { sessionStorage.removeItem(KEY) } catch { /* fine */ } }}>Lock</button>
         </span>
       </div>
@@ -93,6 +94,10 @@ export default function AdminPage() {
             {signups.email ? 'You get an email for each new account.' : 'Email alerts are off: add RESEND_API_KEY, MAIL_FROM and ADMIN_EMAILS to the server\'s settings on Render.'}
             {' '}Counted from when sign-up reporting was added; one person who signs up on two devices counts twice.
           </p>
+          <div>
+            <button type="button" onClick={() => download(adminActivityCsv, 'learnova-student-activity.csv')}>Download student activity (CSV)</button>
+            <p className="hint small">Every sign-up, log-in and question to the tutor, with username and time (UTC), up to the moment you download.</p>
+          </div>
           {signups.recent.length > 0 && (
             <>
               <button type="button" className="link" onClick={() => setShowUsers(!showUsers)}>{showUsers ? 'Hide latest sign-ups' : `Show latest sign-ups (${signups.recent.length})`}</button>

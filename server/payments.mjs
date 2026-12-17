@@ -20,7 +20,7 @@ export function defaultPlan(env = {}) {
 export const money = (amount, currency = 'USD') => new Intl.NumberFormat('en-US', { style: 'currency', currency }).format(amount)
 const day = (ms) => new Date(ms).toISOString().slice(0, 10)
 // Stops a cell starting with = + - @ being run as a formula when the sheet is opened in Excel or Google Sheets.
-const cell = (v) => { const s = String(v ?? ''); return `"${(/^[=+\-@\t\r]/.test(s) ? `'${s}` : s).replace(/"/g, '""')}"` }
+export const cell = (v) => { const s = String(v ?? ''); return `"${(/^[=+\-@\t\r]/.test(s) ? `'${s}` : s).replace(/"/g, '""')}"` }
 const clean = (v, max) => String(v ?? '').trim().replace(/\s+/g, ' ').slice(0, max)
 
 // A Pro pass: "<data>.<signature>", checked without the database, so it keeps working if the server restarts.

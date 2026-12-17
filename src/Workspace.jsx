@@ -147,7 +147,7 @@ export default function Workspace({ user, portal, onUsePortal, onLeavePortal, on
     const files = attachments.map(({ name, type, size, thumb }) => ({ name, type, size, thumb }))
     if (!isRetry) addMessage(id, { role: 'user', text: clean, ...(files.length ? { files } : {}) })
     try {
-      const reply = await sendMessage(id, outgoing(prompt ?? clean, label), { attachments, pro: activePass(pro), onWait: () => setWaking((w) => ({ ...w, [id]: true })) })
+      const reply = await sendMessage(id, outgoing(prompt ?? clean, label), { attachments, pro: activePass(pro), student: user, onWait: () => setWaking((w) => ({ ...w, [id]: true })) })
       addMessage(id, { role: 'tutor', text: reply })
       setData((d) => ({ ...d, log: logActivity(d.log, dateKey(), 'questions') })) // for today's challenges
       if (!isOutOfSyllabus(reply)) studiedToday() // asking the tutor about the syllabus counts as a study day
@@ -192,7 +192,7 @@ export default function Workspace({ user, portal, onUsePortal, onLeavePortal, on
   const practice = (id, context = '') => { setSkillFocus({ id, context, at: Date.now() }); setTab('skills') }
   async function coach(sessionId, ex, text) {
     try {
-      const reply = await sendMessage(sessionId, outgoing(text, `${tutorLabel}; life skills: ${ex.id}`), { pro: activePass(pro) })
+      const reply = await sendMessage(sessionId, outgoing(text, `${tutorLabel}; life skills: ${ex.id}`), { pro: activePass(pro), student: user })
       if (!isOutOfSyllabus(reply)) studiedToday()
       return reply
     } finally { setUsage(freeUsage()) }

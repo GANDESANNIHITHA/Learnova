@@ -65,7 +65,7 @@ export function freePlan(env) {
 
 export function createTutor({
   apiKey = '', model = 'gemini-3.8-flash', backupModel = 'gemini-3.5-flash-lite', baseUrl = 'https://generativelanguage.googleapis.com', allowOrigin = () => false,
-  perMinute = 15, perDay = 400, freeQuestions = 40, freeWaitMs = 7 * 3600000, trialMs = 7 * 86400000, trustProxy = false, timeoutMs = 75000, attemptMs = 15000, retryMs = 1000, busyRestMs = 5 * 60000, quotaRestMs = 30 * 60000, accountOf = async () => null, log = console,
+  perMinute = 15, perDay = 400, freeQuestions = 40, freeWaitMs = 7 * 3600000, trialMs = 7 * 86400000, trustProxy = false, timeoutMs = 75000, attemptMs = 15000, retryMs = 1000, busyRestMs = 5 * 60000, quotaRestMs = 30 * 60000, accountOf = async () => null, onQuestion = () => {}, log = console,
 } = {}) {
   const sessions = new Map(), visitors = new Map()
   let day = '', used = 0
@@ -194,6 +194,8 @@ export function createTutor({
     if (chatInput.length > MAX_INPUT) throw new TutorError(413, 'That message is too long. Please shorten it.')
     if (typeof sessionId !== 'string' || !/^[\w-]{1,80}$/.test(sessionId)) throw new TutorError(400, 'The chat session is not valid. Start a new chat.')
     const files = attachmentContent(body.attachments)
+    // For the admin's student-activity CSV. Never waits for it or fails the answer because of it.
+    try { Promise.resolve(onQuestion({ student: body.student, chatInput })).catch(() => {}) } catch { /* not recorded */ }
     if (!apiKey) throw new TutorError(503, 'The tutor has no Gemini key yet. Add GEMINI_API_KEY.')
     const now = Date.now()
     // Signed-in students are counted by account, so clearing the browser doesn't reset their free questions.

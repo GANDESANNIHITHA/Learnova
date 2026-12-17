@@ -10,6 +10,7 @@
 //   RESEND_API_KEY, MAIL_FROM, ADMIN_EMAILS          optional: email the admins about new payments and new sign-ups, and students about decisions
 import { createPayments, defaultPlan } from './payments.mjs'
 import { createSignups } from './signups.mjs'
+import { createActivity } from './activity.mjs'
 import { createPortals } from './portals.mjs'
 import { createStore } from './store.mjs'
 import { createMailer } from './mail.mjs'
@@ -34,15 +35,17 @@ export async function createApp(env = process.env, overrides = {}) {
   const payments = createPayments({ store, mailer, secret, adminKey, adminEmails: emailList(env.ADMIN_EMAILS), zelleId: env.ZELLE_ID || '847-722-4913', plan: defaultPlan(env), appUrl, now })
   const portals = createPortals({ store, secret, isAdmin, now })
   const signups = createSignups({ store, mailer, requireAdmin: payments.requireAdmin, adminEmails: emailList(env.ADMIN_EMAILS), appUrl, log, now })
+  const activity = createActivity({ store, requireAdmin: payments.requireAdmin, log, now })
   const tutor = createTutor({
     apiKey: env.GEMINI_API_KEY?.trim(), model: env.GEMINI_MODEL || undefined, backupModel: env.GEMINI_BACKUP_MODEL || undefined, baseUrl: env.GEMINI_BASE_URL || undefined,
     perMinute: Number(env.PER_MINUTE) || undefined, perDay: Number(env.PER_DAY) || undefined, ...freePlan(env),
     trustProxy: env.TRUST_PROXY === '1', allowOrigin, log,
     // A valid Applettek Pro pass, sent with the question, means no free-question limit.
     accountOf: async (req, body) => { const pro = payments.passes.check(body?.pro); return pro && { email: `pro-${pro.id}`, premium: true } },
+    onQuestion: activity.recordQuestion, // each question goes into the admin's student-activity CSV
     ...overrides.tutor,
   })
-  const routes = { ...payments.routes, ...portals.routes, ...signups.routes }
+  const routes = { ...payments.routes, ...portals.routes, ...signups.routes, ...activity.routes }
 
   async function handle(req, res) {
     const url = new URL(req.url, 'http://studymate.local'), path = url.pathname
@@ -62,7 +65,7 @@ export async function createApp(env = process.env, overrides = {}) {
       const forwarded = env.TRUST_PROXY === '1' && String(req.headers['cf-connecting-ip'] ?? req.headers['x-forwarded-for'] ?? '').split(',')[0].trim()
       const out = await route({ req, body, query: url.searchParams, ip: forwarded || req.socket.remoteAddress })
       if (typeof out?.csv === 'string') {
-        res.writeHead(200, { 'Content-Type': 'text/csv; charset=utf-8', 'Content-Disposition': 'attachment; filename="learnova-payments.csv"', ...headers })
+        res.writeHead(200, { 'Content-Type': 'text/csv; charset=utf-8', 'Content-Disposition': `attachment; filename="${out.filename ?? 'learnova-payments.csv'}"`, ...headers })
         return res.end(`﻿${out.csv}`) // the mark lets Excel read it as UTF-8
       }
       json(200, out)
@@ -71,5 +74,5 @@ export async function createApp(env = process.env, overrides = {}) {
       json(e.status ?? 500, { error: e instanceof ApiError ? e.message : 'Something went wrong. Please try again.', ...(e instanceof ApiError ? e.extra : {}) })
     }
   }
-  return Object.assign(handle, { store, mailer, payments, portals, signups })
+  return Object.assign(handle, { store, mailer, payments, portals, signups, activity })
 }
