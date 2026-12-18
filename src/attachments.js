@@ -63,6 +63,26 @@ export async function pictureDataUrl(file, { side = 1200, maxChars = 650000 } = 
   throw new Error('This picture is too big, even after making it smaller. Try a smaller one.')
 }
 
+// A drawn picture (SVG) as a JPEG, so it shows, saves and downloads like any photo.
+export async function svgToJpeg(src, side = 1024) {
+  const img = new Image()
+  img.src = src
+  await img.decode()
+  const canvas = document.createElement('canvas')
+  canvas.width = canvas.height = side
+  const ctx = canvas.getContext('2d')
+  ctx.fillStyle = '#fff'; ctx.fillRect(0, 0, side, side)
+  const scale = Math.min(side / (img.naturalWidth || side), side / (img.naturalHeight || side))
+  const w = (img.naturalWidth || side) * scale, h = (img.naturalHeight || side) * scale
+  ctx.drawImage(img, (side - w) / 2, (side - h) / 2, w, h)
+  return canvas.toDataURL('image/jpeg', 0.92)
+}
+
+// A smaller copy of a made picture (a data: URL), to keep with the chat in this browser without filling its storage.
+export async function keepablePicture(src, side = 640) {
+  try { return await dataUrl(await shrink(await (await fetch(src)).blob(), side, 0.8)) } catch { return src }
+}
+
 // Ready to send: { id, name, type, size, data (base64), thumb (small picture for photos, kept with the chat) }.
 export async function prepareFile(file) {
   const type = fileType(file.name, file.type)

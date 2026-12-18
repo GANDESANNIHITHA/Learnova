@@ -8,6 +8,9 @@
 //   DATABASE_URL              PostgreSQL (e.g. Neon), so payments and portals are kept permanently
 //   ZELLE_ID, PRO_PRICE_USD, PRO_DAYS                the Zelle recipient and the Applettek Pro plan (847-722-4913, 15, 120)
 //   RESEND_API_KEY, MAIL_FROM, ADMIN_EMAILS          optional: email the admins about new payments and new sign-ups, and students about decisions
+//   GEMINI_IMAGE_MODEL, IMAGES_PER_DAY, IMAGES_PER_DAY_PRO, IMAGES_DAY_MAX   Study tools › Pictures (gemini-3.1-flash-lite-image, 5, 20, 150)
+//   PICTURE_ENGINE            auto (default): the image model with billing on the key, else free drawings (SVG) by the text model;
+//                             paint: the image model only; draw: free drawings only
 import { createPayments, defaultPlan } from './payments.mjs'
 import { createSignups } from './signups.mjs'
 import { createActivity } from './activity.mjs'
@@ -17,6 +20,8 @@ import { createMailer } from './mail.mjs'
 import { createTutor, freePlan } from './tutor.mjs'
 import { ApiError, emailList, hmac, readJson, same } from './http.mjs'
 
+// A whole number from a setting (0 is allowed, e.g. to switch pictures off), or undefined for the default.
+const count = (v) => (v === undefined || v === '' || !Number.isInteger(Number(v)) || Number(v) < 0 ? undefined : Number(v))
 const DEFAULT_ORIGINS = 'https://gandesannihitha.github.io,https://studymate-ui-live.onrender.com'
 const BIG_BODY = new Set(['/portals/create', '/portals/update', '/pay/submit']) // these can carry a logo or a screenshot
 
@@ -39,6 +44,8 @@ export async function createApp(env = process.env, overrides = {}) {
   const tutor = createTutor({
     apiKey: env.GEMINI_API_KEY?.trim(), model: env.GEMINI_MODEL || undefined, backupModel: env.GEMINI_BACKUP_MODEL || undefined, baseUrl: env.GEMINI_BASE_URL || undefined,
     perMinute: Number(env.PER_MINUTE) || undefined, perDay: Number(env.PER_DAY) || undefined, ...freePlan(env),
+    // Study tools › Pictures: the image model and how many pictures a day (each costs about 3-4 US cents).
+    imageModel: env.GEMINI_IMAGE_MODEL || undefined, pictureEngine: ['auto', 'paint', 'draw'].includes(env.PICTURE_ENGINE) ? env.PICTURE_ENGINE : undefined, imagesPerDay: count(env.IMAGES_PER_DAY), imagesPerDayPro: count(env.IMAGES_PER_DAY_PRO), imagesDayMax: count(env.IMAGES_DAY_MAX),
     trustProxy: env.TRUST_PROXY === '1', allowOrigin, log,
     // A valid Applettek Pro pass, sent with the question, means no free-question limit.
     accountOf: async (req, body) => { const pro = payments.passes.check(body?.pro); return pro && { email: `pro-${pro.id}`, premium: true } },

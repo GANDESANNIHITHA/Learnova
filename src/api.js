@@ -1,5 +1,5 @@
 import { newSessionId, read, readJson, write } from './storage.js'
-import { toBase64 } from './attachments.js'
+import { svgToJpeg, toBase64 } from './attachments.js'
 
 const CHAT_URL = import.meta.env.VITE_CHAT_URL
 const USAGE = 'studymate.usage', VISITOR = 'studymate.visitor'
@@ -102,6 +102,19 @@ export async function transcribeAudio(blob, { timeout = 60000, onWait } = {}) {
   const data = await post({ action: 'transcribe', audio: { type: blob.type, data: await toBase64(blob) } }, timeout, { onWait })
   if (typeof data?.text !== 'string') throw new Error('Your recording could not be turned into text. Please type your question instead.')
   return data.text.trim()
+}
+
+// Study tools › Pictures: one study picture from the tutor's image model. `style`: diagram, illustration, cartoon or realistic.
+// Returns { src (a data: URL), explanation (short, simple words; may be ''), used, limit }: pictures made today and the daily limit.
+export async function makePicture(prompt, { style = 'illustration', level = '', pro = null, timeout = 90000, onWait } = {}) {
+  const token = readJson(USAGE, null)?.token
+  const data = await post({ action: 'picture', prompt, style, level, visitorId: visitorId(), ...(token ? { usage: token } : {}), ...(pro ? { pro } : {}) }, timeout, { onWait })
+  const img = data?.image
+  if (typeof img?.data !== 'string' || !/^image\/(png|jpeg|webp|svg\+xml)$/.test(img.type)) throw new Error('The picture could not be shown. Please try again.')
+  let src = `data:${img.type};base64,${img.data}`
+  // A drawn picture (from a Gemini key on the free tier) becomes a JPEG here.
+  if (img.type === 'image/svg+xml') src = await svgToJpeg(src).catch(() => { throw new Error('Learnova couldn’t show that drawing. Please try again.') })
+  return { src, explanation: typeof data.explanation === 'string' ? data.explanation.trim() : '', used: Number(data.pictures?.used) || 0, limit: Number(data.pictures?.limit) || 0 }
 }
 
 // `attachments`: photos and files from prepareFile(), as [{ name, type, data }].

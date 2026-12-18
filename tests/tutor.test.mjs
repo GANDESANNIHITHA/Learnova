@@ -1,7 +1,7 @@
 import { test, before, after, beforeEach } from 'node:test'
 import assert from 'node:assert/strict'
 import { createServer } from 'node:http'
-import { createTutor } from '../server/tutor.mjs'
+import { cleanSvg, createTutor } from '../server/tutor.mjs'
 
 // A stand-in for Gemini, using the response shape in Google's API reference.
 let gemini, geminiUrl, seen = [], next
@@ -322,3 +322,103 @@ test('speech to text: a recording becomes text, is not counted as a free questio
   assert.equal((await post({ action: 'transcribe', audio: { type: 'video/mp4', data: 'AAAA' } })).status, 415)
   assert.equal((await post({ action: 'transcribe', audio: { type: 'audio/ogg', data: 'A'.repeat(10 * 1024 * 1024) } })).status, 413) // 7.5 MB
 }))
+
+// Study tools
+test('a "Quiz:" message asks Gemini for the quiz as JSON, inside the syllabus rules', () => withTutor({}, async (post) => {
+  await post(msg('[Student level: Grade 9, High school (9-12)] Quiz: 5 multiple-choice questions, medium difficulty, about Biology: cells.'))
+  assert.match(seen[0].body.system_instruction, /Stay inside the syllabus[\s\S]*Reply with only one JSON object/)
+  await post(msg('[Student level: Grade 9, High school (9-12)] What is a quiz show?', 's2'))
+  assert.doesNotMatch(seen[1].body.system_instruction, /JSON object/)
+}))
+const jpeg = Buffer.from('fake-jpeg').toString('base64')
+const pic = () => ({ code: 200, body: { id: 'p', status: 'completed', steps: [{ type: 'model_output', content: [{ type: 'image', data: jpeg, mime_type: 'image/jpeg' }] }] } })
+const picture = (prompt, extra = {}) => ({ action: 'picture', prompt, style: 'diagram', level: 'Grade 6, Middle school (6-8)', visitorId: 'visitor-pics', ...extra })
+// The stand-in answers the image model with a picture and the text model with the explanation.
+const picOrText = (model) => (model.includes('image') ? pic() : ok('The water cycle shows how water moves around Earth.'))
+test('pictures: made with the image model, explained in simple words, counted per student each day, and capped for the server', () => withTutor({ imagesPerDay: 2, imagesDayMax: 3 }, async (post) => {
+  next = picOrText
+  const r = await post(picture('the water cycle'))
+  assert.deepEqual([r.status, r.data], [200, { image: { type: 'image/jpeg', data: jpeg }, explanation: 'The water cycle shows how water moves around Earth.', pictures: { used: 1, limit: 2 } }])
+  const body = seen.find((x) => x.body.model.includes('image')).body, explain = seen.find((x) => !x.body.model.includes('image')).body
+  assert.equal(body.model, 'gemini-3.1-flash-lite-image')
+  assert.deepEqual(body.response_format, { type: 'image', mime_type: 'image/jpeg', aspect_ratio: '1:1', image_size: '1K' })
+  assert.match(body.input[0].text, /labelled educational diagram[\s\S]*Grade 6[\s\S]*the water cycle[\s\S]*safe and suitable for children/)
+  assert.equal(body.system_instruction, undefined)
+  assert.match(explain.system_instruction, /Grade 6[\s\S]*short, brief explanation[\s\S]*simple words/)
+  assert.match(explain.input.at(-1).content[0].text, /a diagram of: the water cycle/)
+  assert.equal((await post(picture('a volcano'))).data.pictures.used, 2)
+  const full = await post(picture('a leaf'))
+  assert.deepEqual([full.status, full.data.pictures], [429, { used: 2, limit: 2 }])
+  assert.equal((await post(picture('a leaf', { visitorId: 'visitor-other' }))).status, 200)
+  const capped = await post(picture('a leaf', { visitorId: 'visitor-third' }))
+  assert.match(capped.data.error, /all the pictures it can today/)
+  assert.equal(seen.length, 6) // three pictures, each with its explanation
+}))
+test('pictures: a picture is still shown when its explanation fails', () => withTutor({}, async (post) => {
+  next = (model) => (model.includes('image') ? pic() : { code: 400, body: { error: { message: 'bad' } } })
+  const r = await post(picture('the water cycle'))
+  assert.deepEqual([r.status, r.data.explanation, r.data.image.data], [200, '', jpeg])
+}))
+test('pictures: unsafe or empty requests are refused without asking Gemini', () => withTutor({}, async (post) => {
+  for (const p of ['a soldier with a gun', 'a bloody battle', 'how to make a bomb']) {
+    const r = await post(picture(p))
+    assert.deepEqual([r.status, r.data.refused], [422, true], p)
+  }
+  assert.equal((await post(picture('hi'))).status, 400)
+  assert.equal((await post(picture('x'.repeat(401)))).status, 413)
+  assert.equal(seen.length, 0)
+}))
+test('pictures: Gemini answering without a picture is explained', () => withTutor({}, async (post) => {
+  next = ok('I cannot draw that.') // the image model sends only words
+  const none = await post(picture('a map of rivers'))
+  assert.deepEqual([none.status, /another way/.test(none.data.error)], [422, true])
+}))
+// Gemini's free tier: image models answer 429, so the text model draws the picture as SVG.
+const SVG = '<svg viewBox="0 0 1024 1024"><rect width="1024" height="1024" fill="#eef"/><circle cx="500" cy="500" r="200" fill="url(#g)"/><text x="40" y="60">Leaf</text></svg>'
+const freeTier = (drawing = `Here it is:\n<svg viewBox="0 0 1024 1024"><rect width="1024" height="1024" fill="#eef"/><text x="40" y="60">Leaf</text></svg>`) => (model) => {
+  if (model.includes('image')) return { code: 429, body: { error: { message: 'limit: 0 requests per day on Free Tier' } } }
+  return /illustrator/.test(seen.at(-1).body.system_instruction) ? ok(drawing) : ok('A leaf makes food from sunlight.')
+}
+test('pictures: with a free-tier key the text model draws the picture, and the image model is skipped after its refusal', () => withTutor({}, async (post) => {
+  next = freeTier()
+  const r = await post(picture('a leaf'))
+  assert.equal(r.status, 200)
+  assert.equal(r.data.image.type, 'image/svg+xml')
+  const svg = Buffer.from(r.data.image.data, 'base64').toString('utf8')
+  assert.match(svg, /^<svg width="1024" height="1024" xmlns="http:\/\/www\.w3\.org\/2000\/svg" viewBox="0 0 1024 1024">[\s\S]*Leaf[\s\S]*<\/svg>$/)
+  assert.equal(r.data.explanation, 'A leaf makes food from sunlight.')
+  const drawing = seen.find((x) => /illustrator/.test(x.body.system_instruction ?? '')).body
+  assert.match(drawing.input.at(-1).content[0].text, /a leaf/)
+  assert.match(drawing.system_instruction, /only one complete SVG[\s\S]*Never use <script>/)
+  seen = []
+  assert.equal((await post(picture('a flower'))).status, 200)
+  assert.ok(!seen.some((x) => x.body.model.includes('image'))) // not asked again for an hour
+}))
+test('pictures: a drawing that is not a picture is explained; PICTURE_ENGINE paint and draw', async () => {
+  await withTutor({}, async (post) => {
+    next = freeTier('NO')
+    const r = await post(picture('a leaf'))
+    assert.deepEqual([r.status, /couldn’t draw/.test(r.data.error)], [422, true])
+  })
+  await withTutor({ pictureEngine: 'paint' }, async (post) => {
+    next = freeTier()
+    const r = await post(picture('a leaf'))
+    assert.deepEqual([r.status, /isn’t available right now/.test(r.data.error)], [503, true])
+  })
+  await withTutor({ pictureEngine: 'draw' }, async (post) => {
+    next = freeTier()
+    seen = []
+    assert.equal((await post(picture('a leaf'))).data.image.type, 'image/svg+xml')
+    assert.ok(!seen.some((x) => x.body.model.includes('image')))
+  })
+})
+test('drawn pictures are cleaned: no scripts, events, links, outside files or animation', () => {
+  const dirty = `<svg viewBox="0 0 10 10"><!-- x --><script>alert(1)</script><rect onclick="steal()" onload='x' fill="url(#g)" style="fill:url(http://evil.test/a)" width="5" height="5"/>
+<image href="http://evil.test/a.png"/><a href="http://evil.test"><text>Hi</text></a><use href="#g"/><use xlink:href="http://evil.test#x"/><animate attributeName="x"/><foreignObject><div>x</div></foreignObject></svg>`
+  const svg = cleanSvg(dirty)
+  assert.doesNotMatch(svg, /script|onclick|onload|evil|<image|<a\b|animate|foreignObject|<!--/)
+  assert.match(svg, /fill="url\(#g\)"/); assert.match(svg, /<use href="#g"\/>/); assert.match(svg, /<text>Hi<\/text>/)
+  assert.equal(cleanSvg('NO'), null)
+  assert.equal(cleanSvg('<svg viewBox="0 0 1 1"></svg>'), null) // nothing drawn
+  assert.equal(cleanSvg(`<svg>${'<rect/>'.repeat(60000)}</svg>`), null) // too big
+})

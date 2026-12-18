@@ -6,11 +6,14 @@ import TodayView from './TodayView.jsx'
 import LifeSkillsView from './LifeSkillsView.jsx'
 import MyWeekView from './MyWeekView.jsx'
 import EarnView from './EarnView.jsx'
+import StudyToolsView from './StudyToolsView.jsx'
+import DealsView from './DealsView.jsx'
 import { CLASS_NAME, MAX_OWN_CLASSES, suggestClasses } from './curriculum.js'
-import { atTime, freeUsage, freeUsedUp, sendMessage, tutorTrialStart } from './api.js'
+import { atTime, freeUsage, freeUsedUp, makePicture, sendMessage, tutorTrialStart } from './api.js'
 import { startTrial, trialInfo, trialStart } from './trial.js'
 import { draftAfter, outgoing, withMessage } from './chat.js'
 import { read, write, readJson, newSessionId } from './storage.js'
+import { keepablePicture } from './attachments.js'
 import Header from './Header.jsx'
 import Message from './Message.jsx'
 import Composer from './Composer.jsx'
@@ -197,6 +200,38 @@ export default function Workspace({ user, portal, onUsePortal, onLeavePortal, on
       return reply
     } finally { setUsage(freeUsage()) }
   }
+  // Study tools: a quiz or a note summary is one tutor answer in a chat of its own, not shown on the Chat screen.
+  async function askTutor(text) {
+    try {
+      const reply = await sendMessage(newSessionId(), outgoing(text, tutorLabel), { pro: activePass(pro), student: user })
+      if (!isOutOfSyllabus(reply)) studiedToday()
+      return reply
+    } finally { setUsage(freeUsage()) }
+  }
+  const drawPicture = (prompt, style, onWait) => makePicture(prompt, { style, level: tutorLabel, pro: activePass(pro), onWait })
+  // "Make a picture" in the chat's ＋ menu: the picture and its short explanation are a tutor message in the chat.
+  // A smaller copy is saved with the chat; the full-size one is kept while the page is open, for downloading.
+  const [fullPictures, setFullPictures] = useState({})
+  async function sendPicture(text, style, { isRetry = false, id = currentId } = {}) {
+    const clean = text.trim()
+    if (clean.length < 3 || pending[id]) return
+    setErrors((e) => ({ ...e, [id]: null }))
+    setPending((p) => ({ ...p, [id]: true }))
+    if (id === currentId) setDraft((d) => draftAfter(d, clean))
+    if (!isRetry) addMessage(id, { role: 'user', text: `🎨 ${clean}` })
+    try {
+      const p = await drawPicture(clean, style, () => setWaking((w) => ({ ...w, [id]: true })))
+      const image = await keepablePicture(p.src)
+      setFullPictures((f) => ({ ...f, [image]: p.src }))
+      addMessage(id, { role: 'tutor', text: p.explanation, image, imagePrompt: clean })
+      studiedToday()
+    } catch (e) {
+      setErrors((all) => ({ ...all, [id]: { message: e.message, text: clean, picture: style } }))
+    } finally {
+      setPending((p) => ({ ...p, [id]: false }))
+      setWaking((w) => ({ ...w, [id]: false }))
+    }
+  }
   // The tutor for the chats inside Start here (Today screen): each of its three cards keeps its own conversation.
   const startTutor = {
     chats: data.chats, pending, waking, errors, user,
@@ -296,6 +331,8 @@ export default function Workspace({ user, portal, onUsePortal, onLeavePortal, on
           <button className={tab === 'skills' ? 'on' : ''} aria-pressed={tab === 'skills'} onClick={() => setTab('skills')}>Life skills</button>
           <button className={tab === 'week' ? 'on' : ''} aria-pressed={tab === 'week'} onClick={() => setTab('week')}>My week</button>
           <button className={tab === 'earn' ? 'on' : ''} aria-pressed={tab === 'earn'} onClick={() => setTab('earn')}>Earn</button>
+          <button className={tab === 'tools' ? 'on' : ''} aria-pressed={tab === 'tools'} onClick={() => setTab('tools')}>Study tools</button>
+          <button className={tab === 'deals' ? 'on' : ''} aria-pressed={tab === 'deals'} onClick={() => setTab('deals')}>Deals</button>
         </div>}
         {locked && tab !== 'admin' && <ProPage user={user} onChange={setPro} trial={trial} onStartTrial={beginTrial} />}
         {tab === 'admin' && <AdminPage />}
@@ -315,6 +352,9 @@ export default function Workspace({ user, portal, onUsePortal, onLeavePortal, on
         {tab === 'portal' && <PortalPage onUse={async (slug) => { await onUsePortal(slug).catch(() => {}); setTab('today') }} />}
         {tab === 'week' && <MyWeekView data={data} update={update} setPrefs={setPrefs} level={level} classes={classes} onAsk={ask} chatBusy={busy} />}
         {tab === 'earn' && <EarnView data={data} update={update} level={level} today={dateKey()} />}
+        {tab === 'tools' && <StudyToolsView data={data} update={update} today={dateKey()} askTutor={askTutor} drawPicture={drawPicture}
+          blocked={freeUsedUp(usage) && !isPro} onPro={() => setTab('pro')} onPlanner={() => setTab('plan')} />}
+        {tab === 'deals' && <DealsView data={data} update={update} level={level} today={dateKey()} />}
         {tab === 'skills' && <LifeSkillsView progress={data.lifeSkills} setProgress={(fn) => setData((d) => ({ ...d, lifeSkills: fn(d.lifeSkills ?? {}) }))} focus={skillFocus} coach={coach} onSchedule={addAssignment} level={level} />}
         {tab === 'plan' && <Planner key={focus?.at ?? 'plans'} focus={focus?.id} level={level} data={data} update={update} onAsk={ask} chatBusy={busy} />}
         {tab === 'dashboard' && <div className="dash-scroll">
@@ -337,12 +377,13 @@ export default function Workspace({ user, portal, onUsePortal, onLeavePortal, on
               {level.starters.map((s) => <button key={s} onClick={() => send(s)}>{s}</button>)}
             </div>
           )}
-          {messages.map((m, i) => <Message key={`${currentId}-${i}`} {...m} />)}
-          {busy && <div className="msg tutor"><div className="bubble typing">{waking[currentId] ? 'Waking up the tutor… It sleeps when nobody has used it for a while, so this can take up to a minute.' : 'Thinking…'}</div></div>}
+          {messages.map((m, i) => <Message key={`${currentId}-${i}`} {...m} full={m.image ? fullPictures[m.image] : undefined} />)}
+          {busy && <div className="msg tutor"><div className="bubble typing">{waking[currentId] ? 'Waking up the tutor… It sleeps when nobody has used it for a while, so this can take up to a minute.' : messages.at(-1)?.text?.startsWith('🎨 ') ? '🎨 Making your picture…' : 'Thinking…'}</div></div>}
           {error && (
             <div className="error" role="alert">
               <span>{error.message}</span>
               {error.limited ? <button onClick={() => setTab('pro')}>Get Applettek Pro</button>
+                : error.picture ? <button onClick={() => sendPicture(error.text, error.picture, { isRetry: true })}>Try again</button>
                 : <button onClick={() => send(error.text, { isRetry: true, attachments: error.attachments, prompt: error.prompt, label: error.label })}>Try again</button>}
             </div>
           )}
@@ -350,7 +391,7 @@ export default function Workspace({ user, portal, onUsePortal, onLeavePortal, on
         </div>
         </div>
         <Composer draft={draft} setDraft={setDraft} busy={busy} blocked={freeUsedUp(usage) && !isPro} user={user}
-          onSend={(text, attachments) => send(text, { attachments })} />
+          onSend={(text, attachments) => send(text, { attachments })} onPicture={(text, style) => sendPicture(text, style)} />
         <p className="note usage">
           {isPro ? <><strong>★ Applettek Pro:</strong> unlimited tutor questions until {new Date(pro.until).toLocaleDateString()}. </>
             : trial.active ? <><strong>Free trial:</strong> {trial.daysLeft} day{trial.daysLeft > 1 ? 's' : ''} left. {freeUsedUp(usage) ? <>Free questions used up: more at {atTime(usage.resetAt)}. </> : usage ? <>{usage.used} of {usage.limit} tutor questions used. </> : null}</>

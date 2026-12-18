@@ -20,10 +20,38 @@ function protectDollars(text) {
   ).join('')
 }
 
+// Tutor text (Markdown with maths) outside the chat, e.g. quiz questions and note summaries. `inline`: no paragraph gaps.
+export function Markdown({ text, inline = false }) {
+  return (
+    <ReactMarkdown remarkPlugins={[remarkGfm, remarkMath]} rehypePlugins={[rehypeKatex]}
+      components={{ ...(inline ? { p: ({ node, ...props }) => <span {...props} /> } : {}), a: ({ node, ...props }) => <a {...props} target="_blank" rel="noreferrer" /> }}>
+      {protectDollars(String(text ?? ''))}
+    </ReactMarkdown>
+  )
+}
+
 // Saved small pictures must be real image data, so a damaged or edited chat can't load anything else.
 const picture = (thumb) => typeof thumb === 'string' && /^data:image\/(jpeg|png|webp);base64,/.test(thumb)
 
-export default function Message({ role, text: saved, files }) {
+// A picture made by Learnova (Study tools › Pictures, or "Make a picture" in the chat), with its short explanation.
+// `full`: the full-size picture while this page is open (only a smaller copy is saved).
+export function PictureResult({ src, full, prompt, explanation }) {
+  if (!picture(src)) return <p className="hint">(This picture could not be shown.)</p>
+  const name = `learnova-${String(prompt ?? 'picture').toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '').slice(0, 40) || 'picture'}.jpg`
+  return (
+    <div className="picture-result">
+      <img src={full ?? src} alt={`Picture made by Learnova: ${prompt ?? ''}`} />
+      {explanation && <div className="picture-explain"><strong>💡 In simple words</strong><Markdown text={explanation} /></div>}
+      <a className="button small-button" href={full ?? src} download={name}>⬇ Download</a>
+    </div>
+  )
+}
+
+export default function Message({ role, text: saved, files, image, imagePrompt, full }) {
+  // A picture the tutor made, with its explanation as the text.
+  if (role === 'tutor' && image) return (
+    <div className="msg tutor"><div className="bubble picture-bubble"><PictureResult src={image} full={full} prompt={imagePrompt} explanation={saved} /></div></div>
+  )
   const text = typeof saved === 'string' ? saved : '(This message could not be shown.)'
   // A question outside the student's syllabus: shown as a reminder, not as an answer.
   if (role === 'tutor' && isOutOfSyllabus(text)) return (

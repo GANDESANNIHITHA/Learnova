@@ -3,9 +3,11 @@ import { ACCEPT, MAX_FILES, isPhoto, prepareFile, sizeLabel } from './attachment
 import useDictation from './useDictation.js'
 import VoiceRecorder from './VoiceRecorder.jsx'
 import CameraCapture, { canUseCamera } from './CameraCapture.jsx'
+import { PICTURE_STYLES } from './PicturePanel.jsx'
 
 // The question box: type, speak (🎤 turns speech into text), or add photos and files, like a common chatbot.
-export default function Composer({ draft, setDraft, onSend, busy, blocked, user, placeholder = 'Ask your tutor, or add a photo of your homework…', label = 'Your question' }) {
+// `onPicture(text, style)`: when given, the ＋ menu has "Make a picture", which turns the box into the picture maker.
+export default function Composer({ draft, setDraft, onSend, onPicture, busy, blocked, user, placeholder = 'Ask your tutor, or add a photo of your homework…', label = 'Your question' }) {
   const [files, setFiles] = useState([])
   const [adding, setAdding] = useState(0)
   const [note, setNote] = useState('')
@@ -13,11 +15,13 @@ export default function Composer({ draft, setDraft, onSend, busy, blocked, user,
   const [voice, setVoice] = useState(false)
   const [shooting, setShooting] = useState(false)
   const [dragging, setDragging] = useState(false)
+  const [drawing, setDrawing] = useState(null) // picture mode: the chosen style, or null
   const pick = useRef(null), camera = useRef(null), plus = useRef(null)
   const before = useRef('') // what was typed before speaking, so spoken words are added after it
   const dictation = useDictation((heard) => setDraft(before.current + heard))
   const listening = dictation.state === 'listening'
-  const canSend = !busy && !blocked && !adding && (!!draft.trim() || files.length > 0)
+  // Pictures don't use free tutor questions, so they can be made when the questions are used up.
+  const canSend = drawing ? !busy && draft.trim().length >= 3 : !busy && !blocked && !adding && (!!draft.trim() || files.length > 0)
 
   useEffect(() => {
     if (!menu) return
@@ -45,6 +49,7 @@ export default function Composer({ draft, setDraft, onSend, busy, blocked, user,
     e?.preventDefault()
     if (listening) dictation.stop()
     if (!canSend) return
+    if (drawing) return onPicture(draft, drawing)
     onSend(draft, files)
     setFiles([]); setNote('')
   }
@@ -64,7 +69,7 @@ export default function Composer({ draft, setDraft, onSend, busy, blocked, user,
     <>
       {shooting && <CameraCapture onPhoto={(f) => add([f])} onChoose={() => camera.current.click()} onClose={() => setShooting(false)} />}
       {voice && <VoiceRecorder user={user} onClose={() => setVoice(false)} onText={(t) => setDraft((d) => (d.trim() ? `${d.trim()} ${t}` : t))} />}
-      <form className={`composer${dragging ? ' dragging' : ''}${listening ? ' listening' : ''}`} onSubmit={submit}
+      <form className={`composer${dragging ? ' dragging' : ''}${listening ? ' listening' : ''}${drawing ? ' drawing' : ''}`} onSubmit={submit}
         onDragOver={(e) => { if ([...e.dataTransfer.types].includes('Files')) { e.preventDefault(); setDragging(true) } }}
         onDragLeave={(e) => { if (!e.currentTarget.contains(e.relatedTarget)) setDragging(false) }}
         onDrop={(e) => { if (!e.dataTransfer.files.length) return; e.preventDefault(); setDragging(false); add(e.dataTransfer.files) }}>
@@ -80,18 +85,28 @@ export default function Composer({ draft, setDraft, onSend, busy, blocked, user,
             {adding > 0 && <li className="attachment loading" aria-live="polite">Adding…</li>}
           </ul>
         )}
-        <textarea rows="2" value={draft} onChange={(e) => setDraft(e.target.value)} aria-label={label}
-          placeholder={listening ? 'Listening… speak your question' : placeholder}
+        {drawing && (
+          <div className="picture-mode" role="group" aria-label="Make a picture">
+            <span className="picture-mode-name">🎨 Make a picture</span>
+            <span className="chips picture-styles">
+              {PICTURE_STYLES.map(([id, name]) => <button key={id} type="button" aria-pressed={drawing === id} className={drawing === id ? 'on' : ''} onClick={() => setDrawing(id)}>{name}</button>)}
+            </span>
+            <button type="button" className="link" aria-label="Stop making a picture" onClick={() => setDrawing(null)}>✕</button>
+          </div>
+        )}
+        <textarea rows="2" value={draft} onChange={(e) => setDraft(e.target.value)} aria-label={drawing ? 'Describe the picture' : label}
+          placeholder={listening ? 'Listening… speak your question' : drawing ? 'Describe the picture, e.g. the parts of a flower with labels' : placeholder}
           onKeyDown={(e) => { if (e.key === 'Enter' && !e.shiftKey && !e.nativeEvent.isComposing) submit(e) }}
           onPaste={(e) => { if (e.clipboardData.files.length) { e.preventDefault(); add(e.clipboardData.files) } }} />
         <div className="composer-bar">
           <div className="plus" ref={plus}>
-            <button type="button" className="icon" aria-label="Add photos, files or voice notes" aria-haspopup="menu" aria-expanded={menu} title="Add photos, files or voice notes" onClick={() => setMenu(!menu)}>＋</button>
+            <button type="button" className="icon" aria-label="Add photos, files, voice notes or make a picture" aria-haspopup="menu" aria-expanded={menu} title="Add photos, files, voice notes or make a picture" onClick={() => setMenu(!menu)}>＋</button>
             {menu && (
               <div className="menu-list up" role="menu">
                 <button type="button" role="menuitem" onClick={() => choose(() => pick.current.click())}>📎 Photos and files</button>
                 <button type="button" role="menuitem" onClick={() => choose(takePhoto)}>📷 Take a photo</button>
                 <button type="button" role="menuitem" onClick={() => choose(() => setVoice(true))}>🎙️ Voice notes</button>
+                {onPicture && <button type="button" role="menuitem" onClick={() => choose(() => setDrawing('diagram'))}>🎨 Make a picture</button>}
               </div>
             )}
           </div>
@@ -103,7 +118,7 @@ export default function Composer({ draft, setDraft, onSend, busy, blocked, user,
               aria-label={listening ? 'Stop speaking' : 'Speak your question'}
               title={listening ? 'Stop' : `Speak your question${dictation.live ? ' (your browser may send the audio to its maker, such as Google or Apple)' : ''}`}>🎤</button>
           )}
-          <button className="primary send" disabled={!canSend}>Send</button>
+          <button className="primary send" disabled={!canSend}>{drawing ? 'Make picture' : 'Send'}</button>
         </div>
         <input ref={pick} type="file" multiple accept={ACCEPT} hidden onChange={(e) => { add(e.target.files); e.target.value = '' }} />
         <input ref={camera} type="file" accept="image/*" capture="environment" hidden onChange={(e) => { add(e.target.files); e.target.value = '' }} />
