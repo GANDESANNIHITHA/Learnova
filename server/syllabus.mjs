@@ -2,6 +2,7 @@
 import { CLASS_NAME, GRADES, LEVELS, MAX_OWN_CLASSES, OUT_OF_SYLLABUS, TOPICS, gradeLabel, isOutOfSyllabus } from '../src/curriculum.js'
 import { exercise } from '../src/lifeSkills.js'
 import { startChat } from '../src/startChats.js'
+import { namesOtherTests, testRules } from '../src/testPrep.js'
 
 export { OUT_OF_SYLLABUS, isOutOfSyllabus } // the reply text is shared with the app, which shows it as an alert
 export { CLASS_NAME, MAX_OWN_CLASSES } // the student's own class names are checked the same way in the app
@@ -69,16 +70,19 @@ const OFF_LIMITS = {
 // Younger students (K-8): weapons of war and terrorism are outside every subject they study.
 const YOUNG_OFF = /\b(atom(ic)?\s*bombs?|a-bombs?|nuclear\s*(bombs?|weapons?|warheads?)|hydrogen\s*bombs?|h-bombs?|bombs?|bombings?|explosives?|grenades?|missiles?|terroris[mt]s?|terrorists?)\b/i
 
-// The kind of question refused without asking the AI ('harm', 'news', 'medical', 'travel' or 'young'), or null.
+// The kind of question refused without asking the AI ('harm', 'news', 'medical', 'travel', 'young' or 'test'), or null.
+// 'test': it names only admission tests that are not for this student's grade (src/testPrep.js).
 export function refuseOutright(ctx) {
   for (const [kind, tests] of Object.entries(OFF_LIMITS)) if (tests.some((r) => r.test(ctx.question))) return kind
-  return ctx.young && YOUNG_OFF.test(ctx.question) ? 'young' : null
+  if (ctx.young && YOUNG_OFF.test(ctx.question)) return 'young'
+  return namesOtherTests(ctx.question, ctx.levelId, ctx.grade) ? 'test' : null
 }
 
 export function outOfSyllabusReply(ctx, kind) {
   const who = ctx.grade ? `${gradeLabel(ctx.grade)} ` : ''
   const offer = ctx.subjects ? `I can help with your ${who}subjects: ${Object.keys(ctx.subjects).join(', ')}.` : 'I can help with your school and study subjects.'
-  const extra = kind === 'medical' ? ' For health worries, please talk to a parent, your school nurse or a doctor. In an emergency, call your local emergency number.' : ''
+  const extra = kind === 'medical' ? ' For health worries, please talk to a parent, your school nurse or a doctor. In an emergency, call your local emergency number.'
+    : kind === 'test' ? ' That test isn’t for your grade or level. Study tools › Test prep shows the tests that are.' : ''
   return `${OUT_OF_SYLLABUS} ${offer}${extra}`
 }
 
@@ -106,7 +110,7 @@ function subjectRules(ctx) {
   const list = ctx.subjects ? Object.entries(ctx.subjects).map(([s, t]) => `- ${s}: ${t.join(', ')}`).join('\n') : null
   return `
 Stay inside the syllabus. ${list ? `This student is in ${ctx.label}. Their subjects and usual topics are:\n${list}` : 'Only help with school and study subjects.'}
-Answer only questions that belong to these subjects at this level, and study skills, exam preparation or study plans for them. A question that clearly belongs to one of these subjects at this level is fine even if its exact topic is not listed. Earlier-grade skills the student needs to catch up on in these subjects (learning gaps, such as fractions for a student now doing algebra) are part of their syllabus too. History and social studies mean the past events and ideas in the syllabus, and how governments, laws and elections work in general.
+Answer only questions that belong to these subjects at this level, and study skills, exam preparation or study plans for them.${testRules(ctx.levelId, ctx.grade)} A question that clearly belongs to one of these subjects at this level is fine even if its exact topic is not listed. Earlier-grade skills the student needs to catch up on in these subjects (learning gaps, such as fractions for a student now doing algebra) are part of their syllabus too. History and social studies mean the past events and ideas in the syllabus, and how governments, laws and elections work in general.
 Follow-ups about the conversation so far (such as "explain again", "give an example", or answers to your quiz questions) and greetings are fine.
 These are always out of syllabus, even when they seem related to a subject: news and current or recent events (wars and conflicts going on now, elections, new or proposed laws and bills, politics); medical help or health advice for a real person; planning trips, journeys or travel; other subjects; topics far beyond this level; sport, celebrities, games, shopping and chatting; personal advice; anything unsafe or not suitable for this age.
 For anything out of syllabus, do not answer and give no hints. Reply with exactly this and nothing more:

@@ -11,12 +11,14 @@ const KEEP_RESULTS = 50
 const clean = (v, max) => (typeof v === 'string' ? v.replace(/\s+/g, ' ').trim().slice(0, max) : '')
 
 // The message for the tutor: "Quiz:" makes it answer with the quiz as JSON (see server/tutor.mjs).
-export function quizRequest({ subject = '', topic = '', count = 5, difficulty = 'Medium', notes = '' } = {}) {
+// `test`: an admission test (Study tools › Test prep), so the questions are written in that test's style.
+export function quizRequest({ subject = '', topic = '', count = 5, difficulty = 'Medium', notes = '', test = '' } = {}) {
   const n = QUIZ_SIZES.includes(Number(count)) ? Number(count) : 5
   const level = DIFFICULTIES.includes(difficulty) ? difficulty : 'Medium'
   const about = [clean(subject, 60), clean(topic, 200)].filter(Boolean).join(': ') || 'my subjects'
   const text = typeof notes === 'string' ? notes.trim().slice(0, NOTE_FOR_QUIZ) : ''
-  return `Quiz: ${n} multiple-choice questions, ${level.toLowerCase()} difficulty, about ${about}.${text ? `\nAsk only about these notes of mine:\n"""\n${text}\n"""` : ''}`
+  const style = clean(test, 40)
+  return `Quiz: ${n} multiple-choice questions${style ? ` in the style of the real ${style}` : ''}, ${level.toLowerCase()} difficulty, about ${about}.${text ? `\nAsk only about these notes of mine:\n"""\n${text}\n"""` : ''}`
 }
 
 // Reads the tutor's reply into { title, questions: [{ q, choices[4], answer, why }] }, or null if it isn't a usable quiz.

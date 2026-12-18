@@ -352,7 +352,7 @@ export default function Workspace({ user, portal, onUsePortal, onLeavePortal, on
         {tab === 'portal' && <PortalPage onUse={async (slug) => { await onUsePortal(slug).catch(() => {}); setTab('today') }} />}
         {tab === 'week' && <MyWeekView data={data} update={update} setPrefs={setPrefs} level={level} classes={classes} onAsk={ask} chatBusy={busy} />}
         {tab === 'earn' && <EarnView data={data} update={update} level={level} today={dateKey()} />}
-        {tab === 'tools' && <StudyToolsView data={data} update={update} today={dateKey()} askTutor={askTutor} drawPicture={drawPicture}
+        {tab === 'tools' && <StudyToolsView data={data} update={update} today={dateKey()} level={level} askTutor={askTutor} onAsk={ask} drawPicture={drawPicture}
           blocked={freeUsedUp(usage) && !isPro} onPro={() => setTab('pro')} onPlanner={() => setTab('plan')} />}
         {tab === 'deals' && <DealsView data={data} update={update} level={level} today={dateKey()} />}
         {tab === 'skills' && <LifeSkillsView progress={data.lifeSkills} setProgress={(fn) => setData((d) => ({ ...d, lifeSkills: fn(d.lifeSkills ?? {}) }))} focus={skillFocus} coach={coach} onSchedule={addAssignment} level={level} />}

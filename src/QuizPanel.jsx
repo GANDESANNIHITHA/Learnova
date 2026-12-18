@@ -4,7 +4,7 @@ import { Markdown } from './Message.jsx'
 import { DIFFICULTIES, QUIZ_SIZES, parseQuiz, quizMessage, quizRequest, scoreQuiz } from './studyTools.js'
 
 // Study tools › Quiz: the tutor writes a multiple-choice quiz; the student answers one question at a time.
-// `preset`: { subject, topic, notes, examId } from Notes ("Quiz me") or Exam prep ("Practice test").
+// `preset`: { subject, topic, notes, examId, test } from Notes ("Quiz me"), Exam prep ("Practice test") or Test prep ("Practice").
 export default function QuizPanel({ preset, results, onResult, askTutor, blocked, onPro }) {
   const [form, setForm] = useState(() => ({ subject: preset?.subject ?? '', topic: preset?.topic ?? '', count: 5, difficulty: 'Medium' }))
   const [quiz, setQuiz] = useState(null)
@@ -20,7 +20,7 @@ export default function QuizPanel({ preset, results, onResult, askTutor, blocked
     if (!form.subject.trim() && !form.topic.trim()) return setError({ message: 'Choose a subject or type a topic.' })
     setBusy(true); setError(null)
     try {
-      const reply = await askTutor(quizRequest({ ...form, notes }))
+      const reply = await askTutor(quizRequest({ ...form, notes, test: preset?.test }))
       if (isOutOfSyllabus(reply)) return setError({ message: reply, syllabus: true })
       const q = parseQuiz(reply)
       if (!q) return setError({ message: 'The tutor’s quiz couldn’t be read. Please press Make quiz again.' })
