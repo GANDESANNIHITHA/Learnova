@@ -54,6 +54,16 @@ Made in the browser (`src/plan/`), tested with `npm test`:
 - **Start date:** from today up to 12 months before the exam, with a recommended date.
 - India's festival dates need adding to `src/plan/holidays.js` each year (source: the DoPT holiday order).
 
+## Kids Zone (Kindergarten to Grade 5)
+
+Shown as a tab and a dashboard card when the level is Elementary (`src/kids/`, tested in `tests/kids.test.mjs`):
+
+- **What is in it:** a voice-led kindergarten class (26 lessons, one for each letter, which together go through every card), flash cards (big and small letters, numbers 1 to 100, animals, pets, water animals, birds, colors, fruits, vehicles, flowers, good and bad habits), rhymes and poems, Guess my number, quizzes, and Ask Teacher Sora (the AI tutor, read aloud). Every grade can open every card; quizzes, big numbers and sums get harder with the grade.
+- **Content:** edit the cards in `src/kids/cards.js`, `animals.js`, `letters.js` and `habits.js`, and the rhymes in `src/kids/rhymes.js`. Pictures without an emoji are drawn in `Drawings.jsx` and `AnimalDrawings.jsx`. The anime-style characters (`Friends.jsx`) are original to Learnova.
+- **Rhyme lessons:** each rhyme line names an action from `src/kids/actions.js`, which the teacher acts out. Watch me plays the whole rhyme, Learn with me waits for the child to copy and say each line, and Record my voice plays the child's own voice back with the teacher acting along.
+- **Voice:** the teacher speaks with the browser's own voices, as a child (a real child's voice in Microsoft Edge, a higher voice elsewhere) or a grown-up. Recordings made with Record my voice stay in the page and are gone when the rhyme is closed. Answers are heard by the browser's speech service; where that is missing or stuck, a short recording is turned into text by the tutor (this uses the Gemini quota). Every quiz answer can also be tapped.
+- **Saved:** stars, cards said and best quiz scores, in the student's browser only.
+
 ## Voice recorder
 
 The microphone button beside the question box records voice notes (up to 10 minutes each), kept only in the browser (`src/voiceNotes.js`). Speech to text is optional and uses the browser's own service, so it isn't available everywhere. Audio is never sent to the tutor, only text the student chooses to send.

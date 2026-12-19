@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from 'react'
-import { micError, recordingType } from './voiceNotes.js'
+import { micError, transcribableType } from './voiceNotes.js'
 import { canTranscribe, transcribeAudio } from './api.js'
 
 const Speech = globalThis.SpeechRecognition ?? globalThis.webkitSpeechRecognition
@@ -47,8 +47,7 @@ export default function useDictation(onText) {
     setState('starting')
     const stream = await navigator.mediaDevices.getUserMedia({ audio: true })
     if (!alive.current) { stream.getTracks().forEach((t) => t.stop()); return }
-    // Gemini reads Ogg, MP4 and WAV recordings; browsers without live speech to text (such as Firefox) can make Ogg.
-    const type = ['audio/ogg;codecs=opus', 'audio/mp4', 'audio/wav'].find((t) => MediaRecorder.isTypeSupported?.(t)) ?? recordingType()
+    const type = transcribableType()
     const recorder = new MediaRecorder(stream, type ? { mimeType: type } : {})
     const j = { recorder, stream, chunks: [] }
     recorder.ondataavailable = (e) => { if (e.data.size) j.chunks.push(e.data) }

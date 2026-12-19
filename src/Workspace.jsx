@@ -30,6 +30,7 @@ import { applyTheme, themeFor, themeMessage, themePref } from './themes.js'
 import { ThemeFigure } from './ThemeArt.jsx'
 import { ThemeBuddy, ThemePicker } from './ThemePanel.jsx'
 import Dashboard from './Dashboard.jsx'
+import KidsView, { KidsBanner } from './kids/KidsView.jsx'
 import { logActivity, markVisit, newBadges } from './plan/dashboard.js'
 
 // One workspace per logged-in user, saved in this browser. App shows the sign-in screen to everyone else.
@@ -257,7 +258,7 @@ export default function Workspace({ user, portal, onUsePortal, onLeavePortal, on
   }
 
   // A new level starts at its first grade.
-  function changeLevel(id) { const g = course(id).grade ?? ''; setLevelId(id); setGrade(g); write('studymate.level', id); write('studymate.grade', g) }
+  function changeLevel(id) { const g = course(id).grade ?? ''; setLevelId(id); setGrade(g); write('studymate.level', id); write('studymate.grade', g); if (id !== 'elem' && tab === 'kids') setTab('dashboard') }
   function changeGrade(g) { setGrade(g); write('studymate.grade', g) }
 
   return (
@@ -325,6 +326,7 @@ export default function Workspace({ user, portal, onUsePortal, onLeavePortal, on
       <main>
         {!locked && <div className="tabs">
           <button className={tab === 'dashboard' ? 'on' : ''} aria-pressed={tab === 'dashboard'} onClick={() => setTab('dashboard')}>Dashboard</button>
+          {level.id === 'elem' && <button className={tab === 'kids' ? 'on' : ''} aria-pressed={tab === 'kids'} onClick={() => setTab('kids')}>Kids Zone</button>}
           <button className={tab === 'today' ? 'on' : ''} aria-pressed={tab === 'today'} onClick={() => setTab('today')}>Today</button>
           <button className={tab === 'chat' ? 'on' : ''} aria-pressed={tab === 'chat'} onClick={() => setTab('chat')}>Chat</button>
           <button className={tab === 'plan' ? 'on' : ''} aria-pressed={tab === 'plan'} onClick={() => setTab('plan')}>Study planner</button>
@@ -357,7 +359,10 @@ export default function Workspace({ user, portal, onUsePortal, onLeavePortal, on
         {tab === 'deals' && <DealsView data={data} update={update} level={level} today={dateKey()} />}
         {tab === 'skills' && <LifeSkillsView progress={data.lifeSkills} setProgress={(fn) => setData((d) => ({ ...d, lifeSkills: fn(d.lifeSkills ?? {}) }))} focus={skillFocus} coach={coach} onSchedule={addAssignment} level={level} />}
         {tab === 'plan' && <Planner key={focus?.at ?? 'plans'} focus={focus?.id} level={level} data={data} update={update} onAsk={ask} chatBusy={busy} />}
+        {tab === 'kids' && level.id === 'elem' && <KidsView key={level.grade} level={level} kids={data.kids} setKids={(fn) => setData((d) => ({ ...d, kids: fn(d.kids ?? {}) }))}
+          askTutor={askTutor} blocked={freeUsedUp(usage) && !isPro} onPro={() => setTab('pro')} onStudied={studiedToday} />}
         {tab === 'dashboard' && <div className="dash-scroll">
+          {level.id === 'elem' && <KidsBanner onOpen={() => setTab('kids')} />}
           <StudyReminder data={data} today={dateKey()} prefs={data.prefs} setPrefs={setPrefs} onPlan={() => setTab('plan')} onStudied={studiedToday} />
           <Dashboard data={data} user={user} level={level} theme={theme} today={dateKey()} onGo={setTab} update={update} classes={classes} />
         </div>}

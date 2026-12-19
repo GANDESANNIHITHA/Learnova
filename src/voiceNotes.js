@@ -31,6 +31,8 @@ export const removeNote = (id) => run('readwrite', (s) => s.delete(id))
 export function recordingType() {
   return ['audio/webm;codecs=opus', 'audio/webm', 'audio/mp4', 'audio/ogg;codecs=opus'].find((t) => globalThis.MediaRecorder?.isTypeSupported(t)) ?? ''
 }
+// For speech to text: Gemini reads Ogg, MP4 and WAV; browsers without live speech to text (such as Firefox) can make Ogg.
+export const transcribableType = () => ['audio/ogg;codecs=opus', 'audio/mp4', 'audio/wav'].find((t) => MediaRecorder.isTypeSupported?.(t)) ?? recordingType()
 export const extension = (type) => (type.includes('mp4') ? 'm4a' : type.includes('ogg') ? 'ogg' : 'webm')
 export const clock = (sec) => `${Math.floor(sec / 60)}:${String(Math.floor(sec % 60)).padStart(2, '0')}`
 export function micError(e) {
